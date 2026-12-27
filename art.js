@@ -297,7 +297,7 @@ const Art = {
     sky.addColorStop(1, '#ffd9a8');
     g.fillStyle = sky; g.fillRect(fx, fy, fw, fh);
     // sun + halo
-    const sunX = w*0.5, sunY = fy + fh*0.62, sunR = w*0.15;
+    const sunX = w*0.5, sunY = fy + fh*0.58, sunR = Math.min(w, h)*0.17;
     const glow = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR*2.6);
     glow.addColorStop(0, 'rgba(255,255,255,.95)');
     glow.addColorStop(0.28, 'rgba(255,245,220,.6)');
@@ -407,8 +407,8 @@ const Art = {
       g.beginPath(); g.arc(0, -80, 10.5, Math.PI*0.78, Math.PI*1.5); g.stroke();
       g.restore();
     };
-    const baseY = h*0.90;
-    const sc = h/560;
+    const baseY = h*0.94;
+    const sc = Math.max(h/560, Math.min(w, h)/420);
     figure(w*0.28, baseY, sc*1.05, 'rgba(166,255,46,.85)');
     figure(w*0.40, baseY + h*0.016, sc*1.16, 'rgba(120,170,255,.75)');
     figure(w*0.60, baseY + h*0.012, sc*1.20, 'rgba(166,255,46,.85)');
@@ -420,6 +420,10 @@ const Art = {
     vg.addColorStop(0.55, 'rgba(4,7,14,.35)');
     vg.addColorStop(1, 'rgba(4,7,14,.82)');
     g.fillStyle = vg; g.fillRect(0, 0, w, h);
+    const bottom = g.createLinearGradient(0, h*0.55, 0, h);
+    bottom.addColorStop(0, 'rgba(4,7,14,0)');
+    bottom.addColorStop(1, 'rgba(4,7,14,.75)');
+    g.fillStyle = bottom; g.fillRect(0, h*0.55, w, h*0.45);
     return cv;
   },
 
