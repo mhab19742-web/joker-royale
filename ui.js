@@ -176,6 +176,16 @@ const UI = {
   renderTabs(){
     const wrap = $('storeTabs');
     wrap.innerHTML = '';
+    const cb = document.createElement('button');
+    cb.type = 'button';
+    cb.textContent = 'شخصيات';
+    cb.className = (this.storeWeapon === 'char') ? 'on' : '';
+    cb.addEventListener('click', () => {
+      this.storeWeapon = 'char';
+      Sfx.click();
+      this.renderTabs(); this.renderGrid();
+    });
+    wrap.appendChild(cb);
     WEAPON_ORDER.forEach(k => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -193,6 +203,7 @@ const UI = {
   renderGrid(){
     const grid = $('storeGrid');
     grid.innerHTML = '';
+    if (this.storeWeapon === 'char') return this.renderCharGrid(grid);
     SKINS.filter(s => s.weapon === this.storeWeapon).forEach(skin => {
       const owned = Profile.owns(skin.id);
       const equipped = Profile.data.equipped[skin.weapon] === skin.id;
@@ -241,6 +252,77 @@ const UI = {
       }
       grid.appendChild(card);
     });
+  },
+
+  renderCharGrid(grid){
+    CHAR_SKINS.forEach(cs => {
+      const owned = Profile.ownsChar(cs.id);
+      const equipped = Profile.equippedChar() === cs.id;
+      const card = document.createElement('div');
+      card.className = 'skin charcard' + (owned ? ' owned' : '') + (equipped ? ' equipped' : '');
+      const cv = document.createElement('canvas');
+      cv.width = 220; cv.height = 128;
+      this.drawCharPreview(cv, cs.id);
+      card.appendChild(cv);
+      const nm = document.createElement('div');
+      nm.className = 'nm'; nm.textContent = cs.name;
+      const wp = document.createElement('div');
+      wp.className = 'wp' + (cs.tag === 'legend' ? ' legend' : ''); wp.textContent = cs.sub;
+      card.appendChild(nm); card.appendChild(wp);
+      if (!owned){
+        const pr = document.createElement('div');
+        pr.className = 'price'; pr.textContent = fmt(cs.price) + ' JC';
+        card.appendChild(pr);
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'buy'; btn.textContent = 'اشتري';
+        btn.addEventListener('click', () => {
+          if (Profile.buyChar(cs.id)){
+            Sfx.pickup();
+            Profile.equipChar(cs.id);
+            this.toast('اشتريت ' + cs.name + ' — واتلبس على طول');
+            this.renderGrid(); this.refreshCoins();
+          } else {
+            Sfx.empty();
+            this.toast('رصيدك مش كفاية — اشحن JC');
+          }
+        });
+        card.appendChild(btn);
+      } else {
+        if (equipped){
+          const tag = document.createElement('div');
+          tag.className = 'tag-eq'; tag.textContent = 'مختار';
+          card.appendChild(tag);
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = equipped ? '' : 'eq';
+        btn.textContent = equipped ? 'مختار' : 'اختار';
+        btn.addEventListener('click', () => {
+          if (Profile.equipChar(cs.id)){ Sfx.click(); this.renderGrid(); }
+        });
+        card.appendChild(btn);
+      }
+      grid.appendChild(card);
+    });
+  },
+
+  drawCharPreview(cv, charId){
+    const g = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    g.clearRect(0, 0, w, h);
+    const leg = charId === 'jester';
+    const bg = g.createRadialGradient(w/2, h*0.46, 8, w/2, h*0.46, w * 0.6);
+    bg.addColorStop(0, leg ? 'rgba(138,75,214,.30)' : 'rgba(47,107,255,.20)');
+    bg.addColorStop(1, 'rgba(11,16,32,0)');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(120,160,255,.16)';
+    g.beginPath(); g.ellipse(w/2, h*0.82, w*0.28, h*0.10, 0, 0, 6.284); g.fill();
+    const art = Art.char(charId);
+    const k = Math.min((w - 30) / art.w, (h - 8) / art.h) * 2.15;
+    g.save();
+    g.translate(w/2, h*0.5);
+    g.rotate(-Math.PI/2);
+    g.drawImage(art.cv, -art.w*k/2, -art.h*k/2, art.w*k, art.h*k);
+    g.restore();
   },
 
   drawHudIcon(key, skinId){
