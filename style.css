@@ -45,8 +45,8 @@ button:active{transform:scale(.97);filter:brightness(1.15)}
 .head-t{flex:1;text-align:center;font-size:19px;font-weight:800}
 .head-w{width:64px}
 .back{background:#16203a;border:1px solid #27324f;padding:8px 14px;font-size:14px;border-radius:12px;min-width:64px}
-.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px;position:relative;z-index:2}
-.tabs button{flex:0 0 auto;padding:9px 16px;font-size:14px;background:#141d33;border:1px solid #253150;border-radius:999px}
+.tabs{display:flex;flex-wrap:wrap;gap:7px;padding:2px;position:relative;z-index:2}
+.tabs button{flex:0 0 auto;padding:8px 12px;font-size:13px;background:#141d33;border:1px solid #253150;border-radius:999px}
 .tabs button.on{background:#e63946;border-color:#ff6b74}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:relative;z-index:2;padding-bottom:8px}
 .skin{background:#121a2e;border:1px solid #232f4d;border-radius:18px;padding:10px;display:flex;
