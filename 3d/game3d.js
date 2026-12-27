@@ -526,16 +526,18 @@
   var loots = [];
   var LOOT_DEF = {
     ammo: { color: 0x3f7bff, glow: 0x1b3a80, label: 'ذخيرة +24' },
-    armor: { color: 0x7fe0a0, glow: 0x1e6b46, label: 'درع +40' }
+    armor: { color: 0x7fe0a0, glow: 0x1e6b46, label: 'درع +40' },
+    medkit: { color: 0xff6b74, glow: 0x7a1620, label: 'علبة إسعاف +35' },
+    mag: { color: 0xffd166, glow: 0x7a5a10, label: 'مخزن أكبر +6' }
   };
 
   function spawnLoot() {
     var made = 0, guard = 0;
-    while (made < 14 && guard++ < 300) {
+    while (made < 16 && guard++ < 320) {
       var a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 44;
       var lx = Math.cos(a) * r, lz = Math.sin(a) * r;
-      if (blockedAt(lx, lz, 0.9)) continue;
-      var type = made % 3 === 0 ? 'armor' : 'ammo';
+      if (blockedAt(lx, lz, 1.3)) continue;
+      var type = ['armor', 'mag', 'medkit', 'ammo', 'ammo'][made % 5];
       var def = LOOT_DEF[type];
       var g = new THREE.Group();
       var core = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42),
@@ -560,7 +562,9 @@
       if (Math.hypot(player.x - l.x, player.z - l.z) > 1.4) continue;
       var def = LOOT_DEF[l.type];
       if (l.type === 'ammo') { ammo.reserve += 24; }
-      else { armor = Math.min(100, armor + 40); }
+      else if (l.type === 'armor') { armor = Math.min(100, armor + 40); }
+      else if (l.type === 'medkit') { hp = Math.min(100, hp + 35); }
+      else if (l.type === 'mag') { ammo.size += 6; ammo.mag = ammo.size; }
       scene.remove(l.obj);
       loots.splice(i, 1);
       SFX.pickup();
