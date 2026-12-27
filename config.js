@@ -10,7 +10,7 @@ const CFG = {
   playerRadius: 15,
   botRadius: 15,
   pickupRadius: 34,
-  viewWidth: 640,          // world units visible across the screen width
+  viewWidth: 405,          // world units visible across the screen width
   zone: [
     { wait: 24, shrink: 16, to: 0.60, dps: 2 },
     { wait: 18, shrink: 14, to: 0.40, dps: 4 },
@@ -37,7 +37,9 @@ const WEAPON_ORDER = ['pistol','pistolAuto','smg','ar','dmr','sniper','shotgun',
 
 /* skins: look only. 3 per weapon (one free default). colors[0] body, colors[1] accent */
 const SKIN_THEMES = {
-  std:   { name:'الأساسي', price:0,   colors:['#8f97a6','#4a5261'], pattern:'none' },
+  std:   { name:'الأساسي', price:0,   colors:['#39435c','#a6ff2e'], pattern:'none' },
+  acid:  { name:'أسيد',   price:200, colors:['#a6ff2e','#12160f'], pattern:'neon' },
+  violet:{ name:'بنفسجي ملكي', price:380, colors:['#7b3fe4','#a6ff2e'], pattern:'spade' },
   fire:  { name:'نار',     price:150, colors:['#ff6b2c','#ffd166'], pattern:'flame' },
   ice:   { name:'تلج',     price:150, colors:['#7fd7ff','#e6f7ff'], pattern:'ice' },
   silver:{ name:'فضي',     price:180, colors:['#c9d2e0','#69728a'], pattern:'stripe' },
@@ -54,13 +56,13 @@ const SKIN_THEMES = {
 };
 const SKIN_PLAN = {
   pistol:     ['std','fire','ice'],
-  pistolAuto: ['std','silver','neon'],
-  smg:        ['std','neon','desert'],
-  ar:         ['std','forest','crimson'],
+  pistolAuto: ['std','silver','acid'],
+  smg:        ['std','acid','violet'],
+  ar:         ['std','acid','violet'],
   dmr:        ['std','blue','grey'],
-  sniper:     ['std','gold','ice'],
-  shotgun:    ['std','toxic','crimson'],
-  lmg:        ['std','steel','gold']
+  sniper:     ['std','violet','gold'],
+  shotgun:    ['std','acid','crimson'],
+  lmg:        ['std','steel','violet']
 };
 const SKINS = [];
 WEAPON_ORDER.forEach(function(w){
