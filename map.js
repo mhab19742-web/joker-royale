@@ -1,7 +1,7 @@
 /* world: named areas, real buildings with walls and doors, props, collision grid, prerendered art */
 const GameMap = {
   W: 0, H: 0, obstacles: [], water: [], areas: [], bg: null, mini: null,
-  scale: 0.6, cell: 200, grid: null,
+  scale: 0.9, cell: 200, grid: null,
 
   build(seed){
     const rng = makeRng(seed || 12345);
@@ -239,18 +239,34 @@ const GameMap = {
     const c = document.createElement('canvas');
     c.width = Math.floor(this.W*s); c.height = Math.floor(this.H*s);
     const g = c.getContext('2d');
-    g.fillStyle = '#20301f'; g.fillRect(0,0,c.width,c.height);
+    g.fillStyle = '#2f4a34'; g.fillRect(0,0,c.width,c.height);
 
-    // grass / sand / dirt patches
-    for (let i=0;i<420;i++){
-      const x = rng()*c.width, y = rng()*c.height, r = (30 + rng()*130)*s;
-      g.fillStyle = ['rgba(46,72,40,.55)','rgba(38,58,34,.5)','rgba(74,66,42,.35)','rgba(30,44,30,.5)'][i%4];
+    // broad, soft terrain variation (light and shade, not blobs)
+    for (let i=0;i<150;i++){
+      const x = rng()*c.width, y = rng()*c.height, r = (120 + rng()*380)*s;
+      const grd = g.createRadialGradient(x,y,0,x,y,r);
+      const c1 = ['58,94,58','44,74,48','86,104,60','40,66,52','70,96,64'][i%5];
+      grd.addColorStop(0, 'rgba('+c1+',.20)');
+      grd.addColorStop(1, 'rgba('+c1+',0)');
+      g.fillStyle = grd;
       g.beginPath(); g.arc(x,y,r,0,6.284); g.fill();
+    }
+    // mid-scale organic patches
+    for (let i=0;i<260;i++){
+      const x = rng()*c.width, y = rng()*c.height;
+      const c1 = ['74,110,70','56,86,54','96,108,66','48,78,60'][i%4];
+      g.fillStyle = 'rgba('+c1+',.10)';
+      for (let j=0;j<4;j++){
+        g.beginPath();
+        g.arc(x+(rng()-0.5)*70*s, y+(rng()-0.5)*70*s, (26+rng()*46)*s, 0, 6.284);
+        g.fill();
+      }
     }
     // roads
     const road = (x,y,w,h) => {
-      g.fillStyle = '#3a3d42'; g.fillRect(x*s,y*s,w*s,h*s);
-      g.fillStyle = 'rgba(220,210,160,.35)';
+      g.fillStyle = '#31353e'; g.fillRect(x*s,y*s,w*s,h*s);
+      g.fillStyle = 'rgba(166,255,46,.10)'; g.fillRect(x*s,y*s,w*s,3*s);
+      g.fillStyle = 'rgba(226,236,200,.30)';
       if (w > h) for (let i=0;i<w;i+=90) g.fillRect((x+i+30)*s,(y+h/2-2)*s,44*s,4*s);
       else for (let i=0;i<h;i+=90) g.fillRect((x+w/2-2)*s,(y+i+30)*s,4*s,44*s);
     };
@@ -260,9 +276,9 @@ const GameMap = {
 
     // area plazas
     for (const a of this.areas){
-      g.fillStyle = a.kind === 'factory' ? 'rgba(60,64,70,.75)' : 'rgba(78,72,52,.55)';
+      g.fillStyle = a.kind === 'factory' ? 'rgba(52,58,68,.8)' : 'rgba(62,64,46,.55)';
       g.beginPath(); g.arc(a.x*s, a.y*s, a.r*0.62*s, 0, 6.284); g.fill();
-      g.fillStyle = 'rgba(230,235,245,.30)';
+      g.fillStyle = 'rgba(200,240,180,.34)';
       g.font = 'bold ' + Math.round(38*s) + 'px Cairo, Tahoma, sans-serif';
       g.textAlign = 'center';
       g.fillText(a.name, a.x*s, a.y*s);
@@ -273,17 +289,23 @@ const GameMap = {
       g.beginPath();
       wa.pts.forEach((p,i)=> i ? g.lineTo(p.x*s,p.y*s) : g.moveTo(p.x*s,p.y*s));
       g.closePath();
-      g.fillStyle = '#173a54'; g.fill();
-      g.strokeStyle = 'rgba(110,190,235,.45)'; g.lineWidth = 4*s; g.stroke();
-      g.fillStyle = 'rgba(60,150,200,.20)';
+      g.fillStyle = '#241a46'; g.fill();
+      g.fillStyle = 'rgba(120,90,220,.18)';
+      g.beginPath(); g.arc(wa.x*s, wa.y*s, wa.r*0.8*s, 0, 6.284); g.fill();
+      g.strokeStyle = 'rgba(160,120,255,.55)'; g.lineWidth = 5*s; g.stroke();
+      g.strokeStyle = 'rgba(220,200,255,.25)'; g.lineWidth = 2*s;
+      g.beginPath();
+      wa.pts.forEach((p,i)=> i ? g.lineTo((p.x-3)*s,(p.y-3)*s) : g.moveTo((p.x-3)*s,(p.y-3)*s));
+      g.closePath(); g.stroke();
+      g.fillStyle = 'rgba(110,80,200,.22)';
       g.beginPath(); g.arc(wa.x*s, wa.y*s, wa.r*0.55*s, 0, 6.284); g.fill();
     }
 
     // building floors
     for (const r of (this.rooms || [])){
-      g.fillStyle = r.kind === 'factory' ? '#3d4148' : (r.kind === 'port' ? '#4a4238' : '#4b4034');
+      g.fillStyle = r.kind === 'factory' ? '#4b535d' : (r.kind === 'port' ? '#5a5344' : '#5c4d3a');
       g.fillRect((r.x+7)*s, (r.y+7)*s, (r.w-14)*s, (r.h-14)*s);
-      g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1;
+      g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 1.2*s;
       for (let x=r.x+7; x<r.x+r.w-7; x+=26){
         g.beginPath(); g.moveTo(x*s,(r.y+7)*s); g.lineTo(x*s,(r.y+r.h-7)*s); g.stroke();
       }
@@ -292,11 +314,25 @@ const GameMap = {
     // props
     for (const o of this.obstacles){
       if (o.kind === 'wall'){
-        g.fillStyle = 'rgba(0,0,0,.40)';
-        g.fillRect((o.x+5)*s,(o.y+6)*s,o.w*s,o.h*s);
-        g.fillStyle = '#8d8f96'; g.fillRect(o.x*s,o.y*s,o.w*s,o.h*s);
-        g.fillStyle = 'rgba(255,255,255,.22)';
-        g.fillRect(o.x*s, o.y*s, o.w*s, Math.max(2, o.h*0.28*s));
+        g.fillStyle = 'rgba(0,0,0,.45)';
+        g.fillRect((o.x+6)*s,(o.y+8)*s,o.w*s,o.h*s);
+        const wg = g.createLinearGradient(o.x*s, o.y*s, (o.x + o.w)*s, (o.y + o.h)*s);
+        wg.addColorStop(0, '#9aa2b1'); wg.addColorStop(0.5, '#7c8493'); wg.addColorStop(1, '#5c636f');
+        g.fillStyle = wg; g.fillRect(o.x*s,o.y*s,o.w*s,o.h*s);
+        // panel seams
+        g.strokeStyle = 'rgba(40,46,56,.35)'; g.lineWidth = 1.2*s;
+        if (o.w > o.h){
+          for (let x = o.x + 34; x < o.x + o.w; x += 34){ g.beginPath(); g.moveTo(x*s, o.y*s); g.lineTo(x*s, (o.y+o.h)*s); g.stroke(); }
+        } else {
+          for (let y = o.y + 34; y < o.y + o.h; y += 34){ g.beginPath(); g.moveTo(o.x*s, y*s); g.lineTo((o.x+o.w)*s, y*s); g.stroke(); }
+        }
+        // lit top edge + dark bottom edge
+        g.fillStyle = 'rgba(255,255,255,.30)';
+        if (o.w > o.h) g.fillRect(o.x*s, o.y*s, o.w*s, Math.max(1.5, 3*s));
+        else g.fillRect(o.x*s, o.y*s, Math.max(1.5, 3*s), o.h*s);
+        g.fillStyle = 'rgba(10,14,20,.35)';
+        if (o.w > o.h) g.fillRect(o.x*s, (o.y+o.h-2)*s, o.w*s, 2*s);
+        else g.fillRect((o.x+o.w-2)*s, o.y*s, 2*s, o.h*s);
       } else if (o.kind === 'sandbag'){
         g.fillStyle = '#7a6a45';
         g.fillRect(o.x*s,o.y*s,o.w*s,o.h*s);
@@ -307,19 +343,69 @@ const GameMap = {
         g.strokeStyle = '#8d6437'; g.lineWidth = 2*s;
         g.strokeRect(o.x*s,o.y*s,o.w*s,o.h*s);
       } else if (o.kind === 'rock'){
-        g.fillStyle = '#4a5262';
-        g.beginPath(); g.arc(o.x*s,o.y*s,o.r*s,0,6.284); g.fill();
-        g.fillStyle = '#5d6779';
-        g.beginPath(); g.arc((o.x-o.r*0.25)*s,(o.y-o.r*0.25)*s,o.r*0.6*s,0,6.284); g.fill();
+        const rx = o.x*s, ry = o.y*s, rr = o.r*s;
+        g.fillStyle = 'rgba(0,0,0,.34)';
+        g.beginPath(); g.ellipse(rx + rr*0.25, ry + rr*0.3, rr, rr*0.85, 0, 0, 6.284); g.fill();
+        g.fillStyle = '#3a404c';
+        g.beginPath(); g.arc(rx, ry, rr, 0, 6.284); g.fill();
+        g.fillStyle = '#4d5567';
+        g.beginPath(); g.arc(rx - rr*0.22, ry - rr*0.24, rr*0.66, 0, 6.284); g.fill();
+        g.fillStyle = '#636c81';
+        g.beginPath(); g.arc(rx - rr*0.34, ry - rr*0.38, rr*0.34, 0, 6.284); g.fill();
+        g.strokeStyle = 'rgba(10,14,20,.55)'; g.lineWidth = 1.2*s;
+        g.beginPath(); g.arc(rx, ry, rr*0.98, 0, 6.284); g.stroke();
       } else if (o.kind === 'tree'){
-        g.fillStyle = 'rgba(0,0,0,.35)';
-        g.beginPath(); g.arc((o.x+6)*s,(o.y+8)*s,o.r*s,0,6.284); g.fill();
-        g.fillStyle = '#1d3a24';
-        g.beginPath(); g.arc(o.x*s,o.y*s,o.r*s,0,6.284); g.fill();
-        g.fillStyle = '#2f5c36';
-        g.beginPath(); g.arc((o.x-o.r*0.22)*s,(o.y-o.r*0.22)*s,o.r*0.68*s,0,6.284); g.fill();
+        const cx = o.x*s, cy = o.y*s, rr = o.r*s;
+        g.fillStyle = 'rgba(0,0,0,.38)';
+        g.beginPath(); g.ellipse((o.x+o.r*0.35)*s,(o.y+o.r*0.42)*s, rr, rr*0.92, 0, 0, 6.284); g.fill();
+        g.fillStyle = '#0f2618';
+        g.beginPath(); g.arc(cx, cy, rr, 0, 6.284); g.fill();
+        // leaf clusters
+        g.fillStyle = '#1d4a2c';
+        for (let i = 0; i < 5; i++){
+          const ang = i * 1.257 + o.r;
+          g.beginPath();
+          g.arc(cx + Math.cos(ang)*rr*0.42, cy + Math.sin(ang)*rr*0.42, rr*0.56, 0, 6.284);
+          g.fill();
+        }
+        g.fillStyle = '#2d6b3c';
+        g.beginPath(); g.arc(cx - rr*0.18, cy - rr*0.2, rr*0.62, 0, 6.284); g.fill();
+        g.fillStyle = '#3f8a4c';
+        g.beginPath(); g.arc(cx - rr*0.3, cy - rr*0.32, rr*0.36, 0, 6.284); g.fill();
+        g.fillStyle = 'rgba(180,240,150,.35)';
+        g.beginPath(); g.arc(cx - rr*0.38, cy - rr*0.4, rr*0.16, 0, 6.284); g.fill();
+        g.strokeStyle = 'rgba(4,12,8,.5)'; g.lineWidth = 1.4*s;
+        g.beginPath(); g.arc(cx, cy, rr*0.99, 0, 6.284); g.stroke();
       }
     }
+    // interior shading gives rooms depth
+    for (const r of (this.rooms || [])){
+      const grd = g.createLinearGradient((r.x+7)*s,(r.y+7)*s,(r.x+r.w)*s,(r.y+r.h)*s);
+      grd.addColorStop(0,'rgba(0,0,0,.34)'); grd.addColorStop(.55,'rgba(0,0,0,0)'); grd.addColorStop(1,'rgba(0,0,0,.26)');
+      g.fillStyle = grd; g.fillRect((r.x+7)*s,(r.y+7)*s,(r.w-14)*s,(r.h-14)*s);
+    }
+
+    // ground texture: grass tufts, worn dirt, pebbles
+    for (let i=0;i<11000;i++){
+      const x = rng()*c.width, y = rng()*c.height, t = rng();
+      if (t < 0.7){
+        g.strokeStyle = rng() < 0.5 ? 'rgba(104,158,86,.55)' : 'rgba(56,102,60,.6)';
+        g.lineWidth = Math.max(1, 1.05*s);
+        const h = (5 + rng()*8)*s;
+        g.beginPath();
+        g.moveTo(x, y); g.lineTo(x + (rng()-0.5)*3*s, y - h);
+        g.moveTo(x, y); g.lineTo(x + (2+rng()*2)*s, y - h*0.65);
+        g.moveTo(x, y); g.lineTo(x - (2+rng()*2)*s, y - h*0.55);
+        g.stroke();
+      } else if (t < 0.9){
+        g.fillStyle = 'rgba(28,42,30,.32)';
+        g.beginPath(); g.arc(x, y, (2+rng()*6)*s, 0, 6.284); g.fill();
+      } else {
+        g.fillStyle = 'rgba(160,170,150,.26)';
+        g.beginPath(); g.arc(x, y, (1+rng()*1.9)*s, 0, 6.284); g.fill();
+      }
+    }
+
     this.bg = c;
   },
 
