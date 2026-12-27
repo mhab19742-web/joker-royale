@@ -1,3 +1,37 @@
+/* character palettes: each one is baked into its own sprite */
+const CHAR_PALETTES = {
+  op: { hair:'#0c0f15', hairHi:'#2a3142', skin:'#e8b48a',
+        jacket:'#33405f', jacketDark:'#1c2436', quilt:'rgba(190,215,255,.075)', trim:'#a6ff2e',
+        trouser:'#1e232d', knee:'#2b3341', strap:'#4a3a26', metal:'#9aa4b2',
+        boot:'#6b4526', sole:'#241708', lace:'#d9b98a', glove:'#10141b',
+        pack:'#2b3550', packDark:'#1b2236', holster:true },
+  jester: { hair:'#4c1c86', hairHi:'#8a4bd6', skin:'#221534',
+        jacket:'#3d1568', jacketDark:'#26094a', quilt:'rgba(255,215,102,.06)', trim:'#2fd68a',
+        trouser:'#2a1140', knee:'#3d1f5e', strap:'#ffd166', metal:'#ffd166',
+        boot:'#2a1236', sole:'#150820', lace:'#ffd166', glove:'#1a0f28',
+        pack:'#3a1a5e', packDark:'#241039', armour:true, plate:'#5a2398', gold:'#ffd166', hood:true },
+  bot0: { hair:'#0e0b12', hairHi:'#3a2430', skin:'#c98d5f', helmet:'#1a1420', visor:'#ff5c6a',
+        jacket:'#3a2e42', jacketDark:'#20182a', quilt:'rgba(255,190,190,.05)', trim:'#ff5c6a',
+        trouser:'#221c28', knee:'#2e2636', strap:'#3a2f24', metal:'#7b8494',
+        boot:'#2a2018', sole:'#120d09', lace:'#8a7a66', glove:'#121016',
+        pack:'#2e2436', packDark:'#1d1622' },
+  bot1: { hair:'#0d1010', hairHi:'#33403a', skin:'#8d5a34', helmet:'#182018', visor:'#ff8a3d',
+        jacket:'#33402f', jacketDark:'#1c241a', quilt:'rgba(200,255,190,.05)', trim:'#ff8a3d',
+        trouser:'#1d241c', knee:'#2a3328', strap:'#3a3524', metal:'#7b8494',
+        boot:'#33261a', sole:'#120d09', lace:'#8a7a66', glove:'#11150f',
+        pack:'#29331f', packDark:'#1a2015' },
+  bot2: { hair:'#0b0d12', hairHi:'#2b3340', skin:'#f0c9a6', helmet:'#151b24', visor:'#c22a37',
+        jacket:'#2b3340', jacketDark:'#171d26', quilt:'rgba(200,220,255,.05)', trim:'#ff8a3d',
+        trouser:'#1c212a', knee:'#28303c', strap:'#3a3226', metal:'#7b8494',
+        boot:'#3a2a1c', sole:'#120d09', lace:'#8a7a66', glove:'#0f131a',
+        pack:'#232b36', packDark:'#161c24' },
+  bot3: { hair:'#100b0b', hairHi:'#3a2222', skin:'#7a4a2a', helmet:'#1c1216', visor:'#ff5c6a',
+        jacket:'#3d2b28', jacketDark:'#241816', quilt:'rgba(255,200,180,.05)', trim:'#ffd166',
+        trouser:'#241a18', knee:'#30221f', strap:'#3f3222', metal:'#7b8494',
+        boot:'#3a2a1c', sole:'#120d09', lace:'#8a7a66', glove:'#15100f',
+        pack:'#33231f', packDark:'#211512' }
+};
+
 /* pre-baked high resolution sprites: characters and guns, drawn once, blitted every frame */
 const Art = {
   S: 3,                  // supersample factor
@@ -5,124 +39,176 @@ const Art = {
   gunCache: {},
   vignette: null,
 
-  /* ---------- character: top-down soldier facing +x ---------- */
-  char(team){
-    const key = team;
-    if (this.charCache[key]) return this.charCache[key];
+  /* ---------- characters: top-down, facing +x, baked at 3x ---------- */
+  char(id){
+    id = id || 'op';
+    if (this.charCache[id]) return this.charCache[id];
+    const P = CHAR_PALETTES[id] || CHAR_PALETTES.op;
     const S = this.S, W = 120, H = 120;
     const cv = document.createElement('canvas');
     cv.width = W * S; cv.height = H * S;
     const g = cv.getContext('2d');
     g.scale(S, S);
     g.translate(W / 2, H / 2);
+    this.paintChar(g, P);
+    const out = { cv, w: W, h: H };
+    this.charCache[id] = out;
+    return out;
+  },
 
-    const isBot = team === 'bot';
-    const cloth = isBot ? '#3a2e42' : '#2c3752';
-    const clothDark = isBot ? '#20182a' : '#1a2233';
-    const vest = isBot ? '#1a1420' : '#0e1420';
-    const trim = '#a6ff2e';
-    const gear = '#0b0f16';
-    const skin = isBot ? '#c98d5f' : '#e8b48a';
-    const boot = '#141821';
+  paintChar(g, P){
+    const rr = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
+    const OUT = 'rgba(4,8,14,.62)';
+    const ol = (w) => { g.lineWidth = w || 1.1; g.strokeStyle = OUT; g.stroke(); };
 
-    const outline = (path, w) => { g.lineWidth = w || 1.4; g.strokeStyle = 'rgba(4,8,14,.65)'; g.stroke(); };
-
-    // backpack (behind the body)
-    g.fillStyle = '#3a3f2c';
-    g.beginPath(); g.roundRect ? g.roundRect(-24, -12, 14, 24, 5) : g.rect(-24, -12, 14, 24); g.fill(); outline(null, 1.2);
-
-    // legs
-    g.fillStyle = '#242a33';
-    [-1, 1].forEach(sgn => {
+    /* ---- legs: trousers, thigh strap, knee pad, laced boot ---- */
+    [-1, 1].forEach(s => {
+      g.fillStyle = P.trouser;
+      g.beginPath(); g.ellipse(-12, s * 8, 8.8, 5.2, 0, 0, 6.284); g.fill(); ol(1.1);
+      g.fillStyle = P.strap; g.fillRect(-14.6, s * 8 - 5.2, 3.2, 10.4);
+      g.fillStyle = P.metal; g.fillRect(-13.7, s * 8 - 1.4, 1.5, 2.8);
+      g.fillStyle = P.knee; rr(-18.8, s * 8 - 4.1, 7.4, 8.2, 2.4); g.fill(); ol(0.9);
+      g.globalAlpha = .85; g.fillStyle = P.trim; g.fillRect(-18.4, s * 8 - 0.6, 6.6, 1.2); g.globalAlpha = 1;
+      g.fillStyle = P.boot; g.beginPath(); g.ellipse(-20.6, s * 8, 5.4, 4.6, 0, 0, 6.284); g.fill(); ol(1);
+      g.fillStyle = P.sole; g.beginPath(); g.ellipse(-22.4, s * 8, 2.5, 3.8, 0, 0, 6.284); g.fill();
+      g.strokeStyle = P.lace; g.lineWidth = 0.7; g.globalAlpha = .75;
       g.beginPath();
-      g.ellipse(-2, sgn * 10, 13, 6.5, 0, 0, 6.284);
-      g.fill(); outline(null, 1.1);
-      g.fillStyle = boot;
-      g.beginPath(); g.ellipse(9, sgn * 10, 5.5, 5.5, 0, 0, 6.284); g.fill();
-      g.fillStyle = '#242a33';
+      g.moveTo(-22.6, s * 8 - 1.5); g.lineTo(-20.4, s * 8 - 1.5);
+      g.moveTo(-22.9, s * 8 + 0.4); g.lineTo(-20.7, s * 8 + 0.4);
+      g.stroke(); g.globalAlpha = 1;
     });
 
-    // torso
-    const tg = g.createLinearGradient(-14, -14, 12, 14);
-    tg.addColorStop(0, cloth);
-    tg.addColorStop(1, clothDark);
+    /* holstered pistol on the right thigh */
+    if (P.holster){
+      g.save(); g.translate(-11.5, -13.8);
+      g.fillStyle = P.strap; rr(-4.4, -3, 3, 6, 1.2); g.fill();
+      g.fillStyle = '#141821'; rr(-3.2, -2.4, 9.2, 4.8, 1.5); g.fill(); ol(0.8);
+      g.fillStyle = '#0a0d12'; g.fillRect(1.8, -1.2, 3.8, 2.4);
+      g.restore();
+    }
+
+    /* ---- torso: quilted jacket ---- */
+    const tg = g.createLinearGradient(-10, -14, 12, 12);
+    tg.addColorStop(0, P.jacketDark); tg.addColorStop(.55, P.jacket); tg.addColorStop(1, P.jacketDark);
     g.fillStyle = tg;
-    g.beginPath(); g.ellipse(0, 0, 16, 15, 0, 0, 6.284); g.fill(); outline(null, 1.6);
+    g.beginPath(); g.ellipse(0, 0, 10, 14.5, 0, 0, 6.284); g.fill();
+    g.save();
+    g.beginPath(); g.ellipse(0, 0, 10, 14.5, 0, 0, 6.284); g.clip();
+    g.strokeStyle = P.quilt; g.lineWidth = 0.9;
+    for (let d = -30; d <= 30; d += 5.5){
+      g.beginPath(); g.moveTo(d - 16, -17); g.lineTo(d + 16, 17); g.stroke();
+      g.beginPath(); g.moveTo(d - 16, 17); g.lineTo(d + 16, -17); g.stroke();
+    }
+    g.restore();
+    g.globalAlpha = .85; g.strokeStyle = P.trim; g.lineWidth = 1.15;
+    g.beginPath(); g.ellipse(0, 0, 9.4, 13.9, 0, 0, 6.284); g.stroke(); g.globalAlpha = 1;
+    g.globalAlpha = .7; g.lineWidth = 1;
+    [-1, 1].forEach(s => { g.beginPath(); g.moveTo(-3, s * 10.6); g.lineTo(5.5, s * 13.2); g.stroke(); });
+    g.globalAlpha = 1;
 
-    // tactical vest
-    g.fillStyle = vest;
-    g.beginPath();
-    g.roundRect ? g.roundRect(-9, -11, 18, 22, 4) : g.rect(-9, -11, 18, 22);
-    g.fill();
-    g.fillStyle = 'rgba(255,255,255,.13)';
-    g.fillRect(-8, -10, 16, 3);
-    g.strokeStyle = 'rgba(190,210,240,.35)'; g.lineWidth = 1;
-    g.beginPath();
-    if (g.roundRect) g.roundRect(-9, -11, 18, 22, 4); else g.rect(-9, -11, 18, 22);
-    g.stroke();
-    // acid-green chest trim, like the concept operator
-    g.fillStyle = trim;
-    g.fillRect(-9, -11, 18, 1.6);
-    g.fillRect(-6, -11, 1.4, 9);
-    // pouches
-    g.fillStyle = '#1b1f26';
-    [-6, 0, 6].forEach(y => { g.fillRect(-4, y - 2.2, 8, 4.4); });
-    g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1; g.strokeRect(-9, -11, 18, 22);
+    if (P.armour){
+      g.fillStyle = P.plate; rr(-6.5, -10.5, 13.5, 21, 5); g.fill();
+      g.strokeStyle = P.gold; g.lineWidth = 1.1; g.stroke();
+      g.globalAlpha = .85; g.fillStyle = P.trim;
+      [-1, 1].forEach(s => { rr(-1, s * 8.4 - 2.4, 7.5, 4.8, 2); g.fill(); });
+      g.globalAlpha = 1;
+      g.save(); g.translate(3.2, -7.4);
+      g.fillStyle = P.gold; g.beginPath(); g.arc(0, 0, 4, 0, 6.284); g.fill();
+      g.fillStyle = '#17d17a'; g.beginPath(); g.arc(0, 0, 2.9, 0, 6.284); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(-0.8, -0.9, 1, 0, 6.284); g.fill();
+      g.restore();
+    } else {
+      /* spade badge on the chest */
+      g.save(); g.translate(3.4, -7.6);
+      g.fillStyle = P.trim;
+      g.beginPath(); g.moveTo(0, -3.3); g.quadraticCurveTo(3.3, -0.3, 0, 1.5); g.quadraticCurveTo(-3.3, -0.3, 0, -3.3); g.fill();
+      g.fillRect(-0.7, 1.1, 1.4, 2.8);
+      g.strokeStyle = 'rgba(4,8,14,.5)'; g.lineWidth = 0.7; g.stroke();
+      g.restore();
+    }
 
-    // shoulder pads
-    [-1, 1].forEach(sgn => {
-      g.fillStyle = clothDark;
-      g.beginPath(); g.ellipse(1, sgn * 13, 8, 6, 0, 0, 6.284); g.fill(); outline(null, 1.2);
-      g.fillStyle = trim;
-      g.fillRect(-6, sgn * 13 - 0.9, 13, 1.8);
+    /* ---- pauldrons ---- */
+    [-1, 1].forEach(s => {
+      g.fillStyle = P.armour ? P.plate : P.jacketDark;
+      g.beginPath(); g.ellipse(-0.5, s * 12.4, 5.6, 5.4, 0, 0, 6.284); g.fill(); ol(1.1);
+      g.globalAlpha = .9; g.fillStyle = P.armour ? P.gold : P.trim;
+      g.fillRect(-5.6, s * 12.4 - 0.8, 10.4, 1.6); g.globalAlpha = 1;
     });
 
-    // arms forward to the gun
-    g.fillStyle = clothDark;
-    [-1, 1].forEach(sgn => {
-      g.save();
-      g.translate(8, sgn * 9);
-      g.rotate(sgn * -0.28);
-      g.beginPath(); g.ellipse(0, 0, 12, 4.6, 0, 0, 6.284); g.fill(); outline(null, 1.1);
+    /* ---- arms forward + fingerless gloves ---- */
+    [-1, 1].forEach(s => {
+      g.save(); g.translate(1.5, s * 10.4); g.rotate(s * -0.16);
+      g.fillStyle = P.jacketDark;
+      g.beginPath(); g.ellipse(0, 0, 10.5, 3.9, 0, 0, 6.284); g.fill(); ol(1);
+      g.globalAlpha = .8; g.fillStyle = P.trim; g.fillRect(5.4, -3.8, 1.4, 7.6); g.globalAlpha = 1;
+      g.fillStyle = P.glove; rr(8.2, -3.1, 5.2, 6.2, 2); g.fill();
+      g.fillStyle = P.skin;
+      g.beginPath(); g.arc(12.9, -1.5, 1.05, 0, 6.284); g.fill();
+      g.beginPath(); g.arc(12.9, 1.5, 1.05, 0, 6.284); g.fill();
       g.restore();
     });
-    // gloves
-    g.fillStyle = gear;
-    [-1, 1].forEach(sgn => {
-      g.beginPath(); g.arc(19, sgn * 6, 4.2, 0, 6.284); g.fill(); outline(null, 1);
-    });
 
-    // head + helmet
-    g.fillStyle = skin;
-    g.beginPath(); g.arc(7, 0, 9.2, 0, 6.284); g.fill();
-    const hg = g.createLinearGradient(0, -9, 12, 9);
-    hg.addColorStop(0, isBot ? '#3a2430' : '#28324a');
-    hg.addColorStop(1, '#0d121b');
-    g.fillStyle = hg;
-    g.beginPath(); g.arc(6, 0, 10, Math.PI * 0.42, Math.PI * 1.58); g.fill();
-    // brim + visor
-    g.fillStyle = '#12161d';
-    g.beginPath(); g.ellipse(14, 0, 3.4, 7.6, 0, 0, 6.284); g.fill();
-    // acid-green face mask with a spade mark
-    g.fillStyle = '#8dff2e';
-    g.beginPath(); g.ellipse(12.5, 0, 4.6, 6.2, 0, 0, 6.284); g.fill();
-    g.fillStyle = '#141a12';
-    g.beginPath();
-    g.moveTo(13.5, -3.2);
-    g.quadraticCurveTo(16.4, -0.6, 13.5, 1.2);
-    g.quadraticCurveTo(10.6, -0.6, 13.5, -3.2);
-    g.fill();
-    g.fillStyle = 'rgba(255,255,255,.18)';
-    g.fillRect(9, -5, 2, 10);
-    g.strokeStyle = 'rgba(4,8,14,.6)'; g.lineWidth = 1.2;
-    g.beginPath(); g.arc(6, 0, 10, Math.PI * 0.42, Math.PI * 1.58); g.stroke();
-    // helmet highlight
-    g.fillStyle = 'rgba(255,255,255,.18)';
-    g.beginPath(); g.ellipse(2, -5, 5, 2.4, -0.5, 0, 6.284); g.fill();
-
-    const out = { cv, w: W, h: H };
-    this.charCache[key] = out;
-    return out;
+    /* ---- head ---- */
+    if (P.hood){
+      const hg = g.createRadialGradient(7, -4, 2, 9, 0, 11);
+      hg.addColorStop(0, P.hairHi); hg.addColorStop(1, P.hair);
+      g.fillStyle = hg; g.beginPath(); g.arc(9, 0, 9.2, 0, 6.284); g.fill();
+      [-1, 1].forEach(s => {
+        g.save(); g.translate(4, s * 7.6); g.rotate(s * -0.5);
+        g.fillStyle = P.hair;
+        g.beginPath(); g.moveTo(-2, -2.9); g.quadraticCurveTo(5, -2.6, 8, 0); g.quadraticCurveTo(5, 2.6, -2, 2.9); g.closePath(); g.fill();
+        g.strokeStyle = 'rgba(4,8,14,.5)'; g.lineWidth = 0.8; g.stroke();
+        g.restore();
+        g.fillStyle = P.gold; g.beginPath(); g.arc(12.6, s * 12.2, 2.5, 0, 6.284); g.fill();
+        g.fillStyle = '#7a5c00'; g.beginPath(); g.arc(12.6, s * 12.2, 1, 0, 6.284); g.fill();
+      });
+      g.fillStyle = P.skin; g.beginPath(); g.ellipse(14.4, 0, 5.6, 6.2, 0, 0, 6.284); g.fill();
+      g.save(); g.shadowColor = P.trim; g.shadowBlur = 6; g.fillStyle = '#c9ff5a';
+      g.beginPath(); g.ellipse(14.6, 2.7, 1.7, 1.2, 0, 0, 6.284); g.fill();
+      g.beginPath(); g.ellipse(14.6, -2.7, 1.7, 1.2, 0, 0, 6.284); g.fill();
+      g.restore();
+      g.fillStyle = P.trim; rr(16.6, -3.2, 4, 6.4, 1.6); g.fill();
+      g.strokeStyle = 'rgba(4,8,14,.55)'; g.lineWidth = 0.8; g.stroke();
+      g.strokeStyle = P.gold; g.lineWidth = 1; g.globalAlpha = .9;
+      g.beginPath(); g.arc(9, 0, 8.4, Math.PI * 0.58, Math.PI * 1.42); g.stroke();
+      g.globalAlpha = 1;
+    } else if (P.helmet){
+      g.fillStyle = P.helmet; g.beginPath(); g.arc(9, 0, 8.8, 0, 6.284); g.fill();
+      g.fillStyle = P.hairHi; g.beginPath(); g.ellipse(6.5, -3.8, 5, 2.1, -0.5, 0, 6.284); g.fill();
+      g.fillStyle = P.skin; g.beginPath(); g.ellipse(14.4, 0, 5.4, 5.9, 0, 0, 6.284); g.fill();
+      g.fillStyle = P.visor; rr(15.4, -3.9, 3.6, 7.8, 1.8); g.fill();
+      g.strokeStyle = 'rgba(4,8,14,.55)'; g.lineWidth = 0.9; g.stroke();
+      g.globalAlpha = .45; g.fillStyle = '#fff'; g.fillRect(16.1, -3.1, 1, 6.2); g.globalAlpha = 1;
+      g.strokeStyle = 'rgba(4,8,14,.5)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(9, 0, 8.8, Math.PI * 0.6, Math.PI * 1.4); g.stroke();
+    } else {
+      /* black bob: hair mass at the back, face at the front, fringe over the forehead */
+      g.fillStyle = P.hair; g.beginPath(); g.arc(8.6, 0, 8.4, 0, 6.284); g.fill();
+      g.beginPath(); g.ellipse(4.6, 6.8, 5.4, 4.2, 0, 0, 6.284); g.fill();
+      g.beginPath(); g.ellipse(4.6, -6.8, 5.4, 4.2, 0, 0, 6.284); g.fill();
+      g.fillStyle = P.skin; g.beginPath(); g.ellipse(14.8, 0, 6.1, 6.5, 0, 0, 6.284); g.fill();
+      /* fringe */
+      g.fillStyle = P.hair;
+      g.beginPath(); g.ellipse(12.2, -3.4, 4.1, 2.1, -0.35, 0, 6.284); g.fill();
+      g.beginPath(); g.ellipse(12.2, 3.4, 4.1, 2.1, 0.35, 0, 6.284); g.fill();
+      /* hair sheen */
+      g.fillStyle = P.hairHi; g.beginPath(); g.ellipse(6.6, -3.2, 4.2, 1.9, -0.5, 0, 6.284); g.fill();
+      /* eyes */
+      g.fillStyle = '#12161d';
+      g.beginPath(); g.arc(15.4, 2.6, 0.95, 0, 6.284); g.fill();
+      g.beginPath(); g.arc(15.4, -2.6, 0.95, 0, 6.284); g.fill();
+      /* acid-green spade mask over nose and mouth */
+      g.fillStyle = P.trim; rr(16.1, -4.4, 5.7, 8.8, 2.8); g.fill();
+      g.strokeStyle = 'rgba(4,8,14,.5)'; g.lineWidth = 0.9; g.stroke();
+      g.fillStyle = '#0f1a0c';
+      g.beginPath(); g.moveTo(19, -2.2); g.quadraticCurveTo(21.4, 0, 19, 1.6); g.quadraticCurveTo(16.6, 0, 19, -2.2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(16.4, -3.4, 1.1, 6.8);
+      g.strokeStyle = 'rgba(4,8,14,.5)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(8.6, 0, 8.4, Math.PI * 0.6, Math.PI * 1.4); g.stroke();
+      /* rim light so the head reads against the ground */
+      g.globalAlpha = .5; g.strokeStyle = P.trim; g.lineWidth = 1.1;
+      g.beginPath(); g.arc(8.6, 0, 8.9, Math.PI * 0.72, Math.PI * 1.28); g.stroke(); g.globalAlpha = 1;
+    }
   },
 
   /* ---------- weapon: side view, rear at 0, muzzle at +x ---------- */
