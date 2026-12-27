@@ -393,7 +393,10 @@
     addCollider(x, z, 2.0, 3.4);
     return g;
   }
-  buildBuggy(7, 12, 0.4);
+  var buggy = { obj: null, x: 7, z: 12, yaw: 0.4, speed: 0, driving: false, wheels: [], col: null };
+  buggy.obj = buildBuggy(7, 12, 0.4);
+  buggy.obj.traverse(function (o) { if (o.isMesh && o.geometry.type === 'CylinderGeometry') buggy.wheels.push(o); });
+  buggy.col = colliders[colliders.length - 1];
 
   /* ---------------- camera + input ---------------- */
   var camYaw = 0, camPitch = 0.18, camDist = CFG.camDist, inspecting = false;
@@ -736,7 +739,34 @@
     el.ar.style.transform = 'scaleX(' + (armor / 100) + ')';
     el.ammo.innerHTML = '<b>' + ammo.mag + '</b> <span>/ ' + ammo.reserve + '</span>';
     el.coins.textContent = coins + ' JC';
+    if (buggy.driving) { el.enter.style.display = 'block'; el.enter.textContent = 'انزل'; }
+    else if (nearBuggy()) { el.enter.style.display = 'block'; el.enter.textContent = 'اركب'; }
+    else el.enter.style.display = 'none';
   }
+
+  function nearBuggy() {
+    return Math.hypot(player.x - buggy.x, player.z - buggy.z) < 3.6;
+  }
+  function toggleVehicle() {
+    if (buggy.driving) {
+      buggy.driving = false;
+      buggy.speed = 0;
+      player.obj.visible = true;
+      player.x = buggy.x + Math.cos(buggy.yaw) * 2.3;
+      player.z = buggy.z - Math.sin(buggy.yaw) * 2.3;
+      if (buggy.col && colliders.indexOf(buggy.col) === -1) colliders.push(buggy.col);
+      el.enter.textContent = 'اركب';
+    } else if (nearBuggy()) {
+      buggy.driving = true;
+      if (buggy.col) {
+        var idx = colliders.indexOf(buggy.col);
+        if (idx !== -1) colliders.splice(idx, 1);
+      }
+      el.enter.textContent = 'انزل';
+    }
+  }
+  el.enter.addEventListener('click', toggleVehicle);
+  window.addEventListener('keydown', function (e) { if (e.code === 'KeyF') toggleVehicle(); });
 
   el.fire.addEventListener('touchstart', function (e) { e.preventDefault(); firing = true; }, { passive: false });
   el.fire.addEventListener('touchend', function (e) { e.preventDefault(); firing = false; }, { passive: false });
@@ -770,7 +800,30 @@
     var speed = (keys.ShiftLeft || keys.ShiftRight) ? CFG.run : CFG.walk;
     var moving = mag > 0.06;
 
-    if (moving) {
+    if (buggy.driving) {
+      /* ---- driving: joystick forward/back and steer ---- */
+      var throttle = -iz, steer = ix;
+      buggy.speed += throttle * 16 * dt;
+      buggy.speed -= buggy.speed * 1.1 * dt;
+      if (Math.abs(buggy.speed) < 0.05) buggy.speed = 0;
+      buggy.speed = Math.max(-6, Math.min(17, buggy.speed));
+      buggy.yaw -= steer * 1.7 * dt * Math.min(1, Math.abs(buggy.speed) / 5);
+      var bnx = buggy.x + Math.sin(buggy.yaw) * buggy.speed * dt;
+      var bnz = buggy.z + Math.cos(buggy.yaw) * buggy.speed * dt;
+      var bp = collide(bnx, bnz, 1.05);
+      if (bp.x !== bnx || bp.z !== bnz) buggy.speed *= 0.25;
+      buggy.x = bp.x; buggy.z = bp.z;
+      buggy.obj.position.set(buggy.x, 0, buggy.z);
+      buggy.obj.rotation.y = buggy.yaw;
+      for (var wi = 0; wi < buggy.wheels.length; wi++) buggy.wheels[wi].rotation.x -= buggy.speed * dt * 1.6;
+      player.x = buggy.x; player.z = buggy.z; player.yaw = buggy.yaw;
+      player.obj.visible = false;
+      player.walkT = 0;
+    } else {
+      player.obj.visible = true;
+    }
+
+    if (moving && !buggy.driving) {
       /* forward is the camera's forward projected on the ground */
       var fx = Math.sin(camYaw), fz = Math.cos(camYaw);      /* camera forward on the ground */
       var rx = -Math.cos(camYaw), rz = Math.sin(camYaw);     /* camera right */
@@ -811,12 +864,13 @@
       while (dd < -Math.PI) dd += Math.PI * 2;
       camYaw += dd * Math.min(1, dt * 1.6);
     }
-    var cd = camDist * Math.cos(camPitch);
+    var baseDist = buggy.driving ? 7.2 : camDist;
+    var cd = baseDist * Math.cos(camPitch);
     var bx = -Math.sin(camYaw), bz = -Math.cos(camYaw);
     cd = camRoom(player.x, player.z, bx, bz, cd);
     var camX = player.x + bx * cd;
     var camZ = player.z + bz * cd;
-    var camY = CFG.camHeight + camDist * Math.sin(camPitch);
+    var camY = CFG.camHeight + baseDist * Math.sin(camPitch);
     /* over-the-shoulder: camera sits a little to the right so the crosshair is clear */
     var ox = -Math.cos(camYaw) * 0.7, oz = Math.sin(camYaw) * 0.7;
     if (inspecting) return;
@@ -879,6 +933,9 @@
     shoot: function () { playerShoot(); },
     auto: function (on) { firing = !!on; },
     inspect: function (on) { inspecting = !!on; },
+    vehicle: function () { return { driving: buggy.driving, x: buggy.x, z: buggy.z, speed: buggy.speed, yaw: buggy.yaw }; },
+    toggleVehicle: function () { toggleVehicle(); },
+    warpBuggy: function (x, z) { buggy.x = x; buggy.z = z; buggy.obj.position.set(x, 0, z); },
     reload: function () { startReload(); },
     hurt: function (n) { hurtPlayer(n); },
     killAll: function () { bots.forEach(function (b) { if (b.alive) killBot(b); }); },
