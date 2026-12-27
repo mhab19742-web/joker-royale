@@ -58,6 +58,18 @@
     opacity:0;pointer-events:none;transition:opacity .18s;z-index:9}
   #kill{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-weight:900;color:#a6ff2e;
     text-shadow:0 2px 12px #000;opacity:0;transition:opacity .2s;font-size:15px}
+  #result{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;background:radial-gradient(120% 90% at 50% 0%,rgba(21,32,74,.96),rgba(10,16,32,.97));text-align:center;padding:18px}
+  #resTitle{font-size:18px;color:#dbe4ff;font-weight:800}
+  #resTitle.win{color:#a6ff2e}
+  #resPlace{font-size:clamp(46px,13vh,76px);font-weight:900;color:#ffd166;line-height:1;text-shadow:0 0 26px rgba(255,209,102,.4)}
+  .res-sub{font-size:13px;color:#93a3c9}
+  .res-cards{display:flex;gap:10px;margin:8px 0 4px}
+  .rc{background:rgba(20,30,54,.9);border:1px solid #26324f;border-radius:14px;padding:8px 22px}
+  .rc b{display:block;font-size:20px;color:#fff}
+  .rc span{font-size:11px;color:#8494bb}
+  #resAgain{margin-top:8px;padding:13px 42px;border:0;border-radius:16px;font-family:inherit;font-size:17px;font-weight:900;
+    color:#fff;background:linear-gradient(180deg,#ff4d5a,#c8161f);box-shadow:0 8px 22px rgba(230,57,70,.4)}
 </style>
 </head>
 <body>
@@ -79,6 +91,16 @@
   <button id="enter" type="button">اركب</button>
   <div id="kill">قتلت واحد · +35 JC</div>
 </div>
+<div id="result">
+  <div id="resTitle">فزت بالمباراة</div>
+  <div id="resPlace">#1</div>
+  <div class="res-sub">من <span id="resOf">7</span> لاعب</div>
+  <div class="res-cards">
+    <div class="rc"><b id="resKills">0</b><span>قتلات</span></div>
+    <div class="rc"><b id="resCoins">+0</b><span>JC مكسب</span></div>
+  </div>
+  <button id="resAgain" type="button">العب تاني</button>
+</div>
 <div id="start">
   <h1>JOKER <em>ROYALE</em></h1>
   <p>نسخة 3D — منظور الشخص الثالث</p>
@@ -92,6 +114,9 @@
   if (!window.THREE) {
     document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>');
   }
+</script>
+<script>
+  document.getElementById('resAgain').addEventListener('click', function(){ location.reload(); });
 </script>
 <script src="game3d.js"></script>
 </body>
