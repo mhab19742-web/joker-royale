@@ -449,6 +449,266 @@
     return maxD;
   }
 
+
+  /* ---------------- combat: bots, gunfire, health, result ---------------- */
+  var BOT_COUNT = 6;
+  var bots = [];
+  var tracers = [];
+  var kills = 0, coins = 120, hp = 100, armor = 0;
+  var ammo = { mag: 12, reserve: 36, size: 12 };
+  var reloading = false, reloadT = 0, fireCd = 0, firing = false;
+  var matchOver = false, hitT = 0, killFeedT = 0;
+  var muzzle = null, muzzleT = 0;
+
+  var el = {
+    alive: document.getElementById('alive'),
+    hp: document.querySelector('#hp i'),
+    ar: document.querySelector('#ar i'),
+    ammo: document.getElementById('ammo'),
+    coins: document.getElementById('pCoins'),
+    hit: document.getElementById('hit'),
+    kill: document.getElementById('kill'),
+    cross: document.querySelector('.crosshair'),
+    enter: document.getElementById('enter'),
+    fire: document.getElementById('fire'),
+    reload: document.getElementById('reload')
+  };
+
+  function hasLOS(ax, az, bx, bz) {
+    for (var i = 1; i < 14; i++) {
+      var t = i / 14;
+      if (blockedAt(ax + (bx - ax) * t, az + (bz - az) * t, 0.05)) return false;
+    }
+    return true;
+  }
+
+  function aliveBots() {
+    var n = 0;
+    for (var i = 0; i < bots.length; i++) if (bots[i].alive) n++;
+    return n;
+  }
+
+  function spawnBots() {
+    bots = [];
+    for (var i = 0; i < BOT_COUNT; i++) {
+      var a = (i / BOT_COUNT) * Math.PI * 2 + Math.random() * 0.5;
+      var r = 26 + Math.random() * 34;
+      var bx = Math.cos(a) * r, bz = Math.sin(a) * r;
+      var obj = makeCharacter(PAL.bot);
+      obj.position.set(bx, 0, bz);
+      scene.add(obj);
+      bots.push({
+        obj: obj, x: bx, z: bz, yaw: Math.random() * 6.28, hp: 100, alive: true,
+        target: null, retarget: 0, shootT: 1 + Math.random() * 1.5, walkT: 0, speed: 3.1,
+        name: 'بوت ' + (i + 1)
+      });
+    }
+  }
+
+  function tracer(from, to, color) {
+    var d = new THREE.Vector3().subVectors(to, from);
+    var len = d.length();
+    if (len < 0.01) return;
+    var geo = new THREE.BoxGeometry(0.055, 0.055, len);
+    var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color || 0xfff2a0 }));
+    mesh.position.copy(from).add(d.clone().multiplyScalar(0.5));
+    mesh.lookAt(to);
+    scene.add(mesh);
+    tracers.push({ line: mesh, t: 0.11 });
+  }
+
+  function muzzlePos() {
+    var f = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+    return new THREE.Vector3(player.x + f.x * 0.55, 1.2, player.z + f.z * 0.55);
+  }
+
+  function flashMuzzle() {
+    if (!muzzle) {
+      muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfff6c0, transparent: true, opacity: 0.95 }));
+      scene.add(muzzle);
+    }
+    var m = muzzlePos();
+    muzzle.position.copy(m);
+    muzzle.visible = true;
+    muzzleT = 0.09;
+  }
+
+  /* the shot goes where the camera points: ray vs. bot capsules, walls block it */
+  function playerShoot() {
+    if (matchOver || reloading || fireCd > 0) return;
+    if (ammo.mag <= 0) { startReload(); return; }
+    ammo.mag--; fireCd = 0.16; flashMuzzle();
+    player.yaw = camYaw;   /* face where the camera looks */
+    var origin = new THREE.Vector3();
+    camera.getWorldPosition(origin);
+    var dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+
+    /* cylinder hit test: the crosshair ray must pass through the bot's body height */
+    var hlen = Math.hypot(dir.x, dir.z) || 0.001;
+    var nx = dir.x / hlen, nz = dir.z / hlen, slope = dir.y / hlen;
+    var best = null, bestD = 1e9;
+    for (var i = 0; i < bots.length; i++) {
+      var b = bots[i];
+      if (!b.alive) continue;
+      var tox = b.x - origin.x, toz = b.z - origin.z;
+      var projH = tox * nx + toz * nz;
+      if (projH <= 0 || projH > 120) continue;
+      if (Math.abs(tox * nz - toz * nx) > 0.95) continue;
+      var rayY = origin.y + slope * projH;
+      if (rayY < -0.1 || rayY > 2.3) continue;
+      if (!hasLOS(player.x, player.z, b.x, b.z)) continue;
+      if (projH < bestD) { bestD = projH; best = b; }
+    }
+    var end = origin.clone().add(dir.clone().multiplyScalar(best ? bestD / hlen : 60));
+    tracer(muzzlePos(), end, 0xfff2a0);
+    if (best) {
+      best.hp -= 34;
+      hitT = 0.12;
+      if (best.hp <= 0) killBot(best);
+    }
+  }
+
+  function killBot(b) {
+    b.alive = false;
+    scene.remove(b.obj);
+    kills++; coins += 35;
+    el.kill.textContent = 'قتلت ' + b.name + ' · +35 JC';
+    el.kill.style.opacity = '1'; killFeedT = 1.6;
+    if (aliveBots() === 0) endMatch(true);
+  }
+
+  function startReload() {
+    if (reloading || ammo.reserve <= 0 || ammo.mag >= ammo.size) return;
+    reloading = true; reloadT = 1.5;
+  }
+
+  function hurtPlayer(n) {
+    if (matchOver) return;
+    hp -= n;
+    el.hit.style.opacity = '0.9';
+    setTimeout(function () { el.hit.style.opacity = '0'; }, 120);
+    if (hp <= 0) { hp = 0; endMatch(false); }
+  }
+
+  function endMatch(win) {
+    matchOver = true;
+    var box = document.getElementById('result');
+    document.getElementById('resTitle').textContent = win ? 'فزت بالمباراة' : 'انتهت المباراة';
+    document.getElementById('resTitle').className = win ? 'win' : '';
+    document.getElementById('resPlace').textContent = win ? '#1' : '#' + (aliveBots() + 1);
+    document.getElementById('resKills').textContent = kills;
+    document.getElementById('resCoins').textContent = '+' + (win ? 250 + kills * 35 : kills * 35);
+    document.getElementById('resOf').textContent = (bots.length + 1);
+    box.style.display = 'flex';
+  }
+
+  function updateBots(dt) {
+    for (var i = 0; i < bots.length; i++) {
+      var b = bots[i];
+      if (!b.alive) continue;
+      var d = Math.hypot(player.x - b.x, player.z - b.z);
+      var los = hasLOS(b.x, b.z, player.x, player.z);
+      var seen = d < 42 && los;
+
+      if (seen) {
+        /* face the player, close in or hold, and shoot */
+        var want = Math.atan2(player.x - b.x, player.z - b.z);
+        var dy = want - b.yaw;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        b.yaw += dy * Math.min(1, dt * 6);
+        var move = d > 16 ? 1 : (d < 9 ? -0.6 : 0);
+        if (move !== 0) {
+          var nx = b.x + Math.sin(b.yaw) * b.speed * move * dt;
+          var nz = b.z + Math.cos(b.yaw) * b.speed * move * dt;
+          var p2 = collide(nx, nz, 0.45);
+          b.x = p2.x; b.z = p2.z;
+          b.walkT += dt * 7;
+        }
+        b.shootT -= dt;
+        if (b.shootT <= 0 && los && d < 40) {
+          b.shootT = 0.85 + Math.random() * 1.1;
+          var hitChance = Math.max(0.18, 0.72 - d * 0.012);
+          var from = new THREE.Vector3(b.x, 1.2, b.z);
+          var to = new THREE.Vector3(player.x, 1.1, player.z);
+          if (Math.random() < hitChance) {
+            tracer(from, to, 0xff8a8a);
+            hurtPlayer(5 + Math.random() * 5);
+          } else {
+            tracer(from, new THREE.Vector3(player.x + (Math.random() - 0.5) * 3, 1.1, player.z + (Math.random() - 0.5) * 3), 0xff8a8a);
+          }
+        }
+      } else {
+        /* wander */
+        b.retarget -= dt;
+        if (!b.target || b.retarget <= 0 || Math.hypot(b.target.x - b.x, b.target.z - b.z) < 1.5) {
+          var ang = Math.random() * Math.PI * 2, rr = 8 + Math.random() * 30;
+          b.target = { x: b.x + Math.cos(ang) * rr, z: b.z + Math.sin(ang) * rr };
+          b.retarget = 3 + Math.random() * 3;
+        }
+        var wy = Math.atan2(b.target.x - b.x, b.target.z - b.z);
+        var ddy = wy - b.yaw;
+        while (ddy > Math.PI) ddy -= Math.PI * 2;
+        while (ddy < -Math.PI) ddy += Math.PI * 2;
+        b.yaw += ddy * Math.min(1, dt * 4);
+        var wx = b.x + Math.sin(b.yaw) * b.speed * 0.6 * dt;
+        var wz = b.z + Math.cos(b.yaw) * b.speed * 0.6 * dt;
+        var p3 = collide(wx, wz, 0.45);
+        b.x = p3.x; b.z = p3.z;
+        b.walkT += dt * 4;
+      }
+      b.obj.position.set(b.x, 0, b.z);
+      b.obj.rotation.y = b.yaw;
+      var sw = Math.sin(b.walkT) * 0.5;
+      b.obj.userData.legL.rotation.x = sw;
+      b.obj.userData.legR.rotation.x = -sw;
+    }
+  }
+
+  function updateCombat(dt) {
+    fireCd = Math.max(0, fireCd - dt);
+    if (firing && !matchOver) playerShoot();
+    if (reloading) {
+      reloadT -= dt;
+      if (reloadT <= 0) {
+        reloading = false;
+        var need = ammo.size - ammo.mag;
+        var take = Math.min(need, ammo.reserve);
+        ammo.mag += take; ammo.reserve -= take;
+      }
+    }
+    if (muzzleT > 0) { muzzleT -= dt; if (muzzleT <= 0 && muzzle) muzzle.visible = false; }
+    for (var i = tracers.length - 1; i >= 0; i--) {
+      tracers[i].t -= dt;
+      if (tracers[i].t <= 0) { scene.remove(tracers[i].line); tracers[i].line.geometry.dispose(); tracers.splice(i, 1); }
+    }
+    if (hitT > 0) { hitT -= dt; el.cross.style.filter = 'drop-shadow(0 0 6px #a6ff2e)'; }
+    else el.cross.style.filter = 'none';
+    if (killFeedT > 0) { killFeedT -= dt; if (killFeedT <= 0) el.kill.style.opacity = '0'; }
+
+    /* hud */
+    el.alive.textContent = aliveBots();
+    el.hp.style.transform = 'scaleX(' + (hp / 100) + ')';
+    el.ar.style.transform = 'scaleX(' + (armor / 100) + ')';
+    el.ammo.innerHTML = '<b>' + ammo.mag + '</b> <span>/ ' + ammo.reserve + '</span>';
+    el.coins.textContent = coins + ' JC';
+  }
+
+  el.fire.addEventListener('touchstart', function (e) { e.preventDefault(); firing = true; }, { passive: false });
+  el.fire.addEventListener('touchend', function (e) { e.preventDefault(); firing = false; }, { passive: false });
+  el.fire.addEventListener('mousedown', function (e) { e.preventDefault(); firing = true; });
+  window.addEventListener('mouseup', function () { firing = false; });
+  el.reload.addEventListener('click', function () { startReload(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space') { firing = true; }
+    if (e.code === 'KeyR') startReload();
+  });
+  window.addEventListener('keyup', function (e) { if (e.code === 'Space') firing = false; });
+
+  spawnBots();
+
   /* ---------------- loop ---------------- */
   var clock = new THREE.Clock();
   var running = false;
@@ -515,8 +775,13 @@
     var camX = player.x + bx * cd;
     var camZ = player.z + bz * cd;
     var camY = CFG.camHeight + camDist * Math.sin(camPitch);
-    camera.position.set(camX, camY, camZ);
-    camera.lookAt(player.x, CFG.camLook, player.z);
+    /* over-the-shoulder: camera sits a little to the right so the crosshair is clear */
+    var ox = -Math.cos(camYaw) * 0.7, oz = Math.sin(camYaw) * 0.7;
+    camera.position.set(camX + ox, camY, camZ + oz);
+    camera.lookAt(player.x + Math.sin(camYaw) * 22 + ox, 1.45, player.z + Math.cos(camYaw) * 22 + oz);
+
+    if (!matchOver) updateBots(dt);
+    updateCombat(dt);
   }
 
   function frame() {
@@ -561,6 +826,19 @@
     look: function (yaw, pitch) { camYaw = yaw; if (pitch != null) camPitch = pitch; },
     move: function (x, y) { joy.x = x; joy.y = y; },
     pos: function () { return { x: player.x, z: player.z, yaw: player.yaw }; },
-    warp: function (x, z) { player.x = x; player.z = z; }
+    warp: function (x, z) { player.x = x; player.z = z; },
+    state: function () { return { hp: hp, alive: aliveBots(), kills: kills, over: matchOver, ammo: ammo.mag }; },
+    bots: function () { return bots.map(function (b) { return { x: b.x, z: b.z, hp: b.hp, alive: b.alive }; }); },
+    shoot: function () { playerShoot(); },
+    auto: function (on) { firing = !!on; },
+    reload: function () { startReload(); },
+    hurt: function (n) { hurtPlayer(n); },
+    killAll: function () { bots.forEach(function (b) { if (b.alive) killBot(b); }); },
+    aimBot: function (i) {
+      var b = bots[i]; if (!b) return null;
+      camYaw = Math.atan2(b.x - player.x, b.z - player.z);
+      return { x: b.x, z: b.z };
+    },
+    put: function (i, x, z) { var b = bots[i]; if (b) { b.x = x; b.z = z; b.obj.position.set(x, 0, z); } }
   };
 })();
