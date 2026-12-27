@@ -172,3 +172,100 @@ button:active{transform:scale(.97);filter:brightness(1.15)}
   .fbtn{width:84px;height:84px}
   #joyBase{width:104px;height:104px}
 }
+
+/* ================= landscape (primary orientation) ================= */
+@media (orientation: landscape){
+  .screen{padding:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+          calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));gap:8px}
+
+  /* menu: two columns, buttons on the thumb side */
+  #menu{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto 1fr;
+    align-content:center;align-items:center;column-gap:18px;row-gap:7px}
+  #menu .logo{grid-column:1;grid-row:1;margin:0}
+  #menu .tag{grid-column:1;grid-row:2;margin:0}
+  #menu .coinbar{grid-column:1;grid-row:3;margin:2px auto;justify-self:center}
+  #menu #btnPlay{grid-column:2;grid-row:1 / span 2;align-self:center;padding:16px;font-size:21px}
+  #menu .row{grid-column:2;grid-row:3}
+  #menu .link{grid-column:2;grid-row:4;margin:0 auto}
+  #menu #menuStats{grid-column:1;grid-row:4;margin:0}
+  #menu .foot{grid-column:1 / -1;grid-row:5;margin:0;align-self:end;text-align:center}
+  .logo-top{font-size:clamp(26px,6.2vw,42px)}
+  .logo-bot{font-size:clamp(22px,5vw,34px)}
+  .tag{font-size:12px}
+  .big{padding:13px;font-size:18px}
+  .mid{padding:11px;font-size:14px}
+  .link{font-size:12.5px;padding:7px 14px}
+
+  /* store + recharge + how to */
+  .head-t{font-size:16px}
+  .back{padding:6px 12px;font-size:13px;min-width:56px}
+  .tabs{gap:5px}
+  .tabs button{padding:6px 10px;font-size:12px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:8px}
+  .skin{padding:7px;gap:3px;border-radius:14px}
+  .skin canvas{height:44px}
+  .skin .nm{font-size:12px}
+  .skin .wp{font-size:10px}
+  .skin button{padding:7px;font-size:12px}
+  .card{padding:10px}
+  .card-t{font-size:14px}
+  .card-s{font-size:11.5px;line-height:1.5}
+  .vcash{padding:8px;margin:6px 0}
+  .vcash-num{font-size:19px}
+  .pack li{padding:6px 9px;font-size:12px}
+  .how{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .how li{padding:9px;font-size:12px;line-height:1.5}
+  .note{font-size:11px}
+
+  /* result: placement on the left, rewards and buttons on the right */
+  #result{display:grid;grid-template-columns:0.85fr 1.15fr;grid-template-rows:auto auto auto auto;
+    align-content:center;align-items:center;column-gap:20px;row-gap:6px;text-align:center}
+  #resTitle{grid-column:1;grid-row:1;font-size:14px}
+  #resPlace{grid-column:1;grid-row:2;font-size:clamp(52px,15vh,84px)}
+  .res-sub{grid-column:1;grid-row:3;margin:0;font-size:12px}
+  .res-cards{grid-column:2;grid-row:1 / span 2;gap:8px;align-self:end}
+  .rc{padding:9px}
+  .rc b{font-size:21px}
+  .rc span{font-size:11px}
+  #resBreak{grid-column:2;grid-row:3;margin:0;font-size:11.5px;line-height:1.5}
+  #btnAgain{grid-column:2;grid-row:4;padding:12px;font-size:17px}
+  #result .row{grid-column:1;grid-row:4;gap:8px}
+  #result .row .mid{padding:12px;font-size:14px}
+
+  /* HUD: minimap top-left, vitals top-right, thumbs in the bottom corners */
+  .pbtn{top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));
+    width:34px;height:34px;font-size:11px;border-radius:10px}
+  #minimap{top:calc(46px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));
+    width:68px;height:68px;border-radius:10px}
+  .hud-top{top:calc(6px + env(safe-area-inset-top));padding:0 78px}
+  .pill{padding:3px 8px}
+  .pill b{font-size:12px}
+  .hud-vitals{top:calc(32px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:31%;gap:3px}
+  .bar{height:10px}
+  .bar em{font-size:8px;line-height:10px}
+  .hud-weapon{top:calc(62px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));
+    min-width:88px;padding:3px 8px}
+  #wIcon{width:66px;height:24px}
+  #wName{font-size:10px}
+  #wAmmo{font-size:13px}
+  #joyZone{left:calc(4px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));
+    width:32%;height:56%;max-height:none;align-items:flex-end}
+  #joyBase{width:104px;height:104px;margin-bottom:2px}
+  #joyKnob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  .hud-actions{right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));gap:8px}
+  .fbtn{width:82px;height:82px;font-size:16px}
+  .rbtn{width:64px;height:44px;font-size:13px;border-radius:13px}
+  #toast{top:15%;font-size:12px;padding:6px 13px}
+  #countdown{font-size:64px}
+  #zoneWarn{top:30%;font-size:13px}
+}
+@media (orientation: landscape) and (max-height:400px){
+  #menu .logo-top{font-size:clamp(22px,5.4vw,34px)}
+  #menu .logo-bot{font-size:clamp(19px,4.4vw,28px)}
+  #menu #btnPlay{padding:12px;font-size:18px}
+  .fbtn{width:76px;height:76px;font-size:15px}
+  #joyBase{width:92px;height:92px}
+  #joyKnob{width:40px;height:40px;margin:-20px 0 0 -20px}
+  #minimap{width:60px;height:60px}
+  .skin canvas{height:38px}
+}
