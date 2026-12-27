@@ -1284,8 +1284,15 @@
     /* over-the-shoulder: camera sits a little to the right so the crosshair is clear */
     var ox = -Math.cos(camYaw) * 0.7, oz = Math.sin(camYaw) * 0.7;
     if (inspecting) return;
-    camera.position.set(camX + ox, camY, camZ + oz);
+    /* never let the camera sit inside a wall: pull it toward the player until clear */
+    var cx = camX + ox, cz = camZ + oz, guardCam = 0;
+    while (blockedAt(cx, cz, 0.45) && guardCam++ < 14) {
+      cx = player.x + (cx - player.x) * 0.75;
+      cz = player.z + (cz - player.z) * 0.75;
+    }
+    camera.position.set(cx, camY, cz);
     camera.lookAt(player.x + Math.sin(camYaw) * 22 + ox, 1.45, player.z + Math.cos(camYaw) * 22 + oz);
+    camera.position.y = camY;
 
     /* hide the roof of the house the player is standing in */
     for (var hi = 0; hi < houses.length; hi++) {
