@@ -16,7 +16,8 @@
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fc4e8);
@@ -29,7 +30,15 @@
   scene.add(hemi);
   var sun = new THREE.DirectionalLight(0xfff2d8, 1.15);
   sun.position.set(40, 70, 25);
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 1024;
+  sun.shadow.mapSize.height = 1024;
+  sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
+  sun.shadow.camera.top = 26; sun.shadow.camera.bottom = -26;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 160;
+  sun.shadow.bias = -0.0012;
   scene.add(sun);
+  scene.add(sun.target);
   var fill = new THREE.DirectionalLight(0x9fc0ff, 0.35);
   fill.position.set(-30, 25, -40);
   scene.add(fill);
@@ -81,6 +90,7 @@
   function buildGround() {
     var g = new THREE.Mesh(new THREE.PlaneGeometry(CFG.ground, CFG.ground, 1, 1), M.grass);
     g.rotation.x = -Math.PI / 2;
+    g.receiveShadow = true;
     scene.add(g);
 
     /* roads: one north-south, one east-west */
@@ -205,7 +215,7 @@
   /* ---------------- character ---------------- */
   var PAL = {
     player: {
-      jacket: 0x33405f, jacketDark: 0x1c2436, trim: 0xa6ff2e, trouser: 0x1e232d,
+      jacket: 0x33405f, jacketDark: 0x1c2436, trim: 0x9be32b, trouser: 0x1e232d,
       boot: 0x6b4526, hair: 0x0c0f15, skin: 0xe8b48a, glove: 0x10141b
     },
     bot: {
@@ -216,106 +226,138 @@
 
   function makeCharacter(pal) {
     var root = new THREE.Group();
-    var body = new THREE.Group();       // everything that leans/animates
+    var body = new THREE.Group();
     root.add(body);
+    function mk(geo, m) { return new THREE.Mesh(geo, mat(m)); }
 
-    function bx(w, h, d, m, x, y, z) {
-      var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(m));
-      mesh.position.set(x, y, z);
-      body.add(mesh);
-      return mesh;
-    }
-
-    /* legs (each in its own pivot so they can swing) */
+    /* ---- legs: trousers, thigh strap, knee pad, brown laced boot ---- */
     function leg(side) {
       var pivot = new THREE.Group();
-      pivot.position.set(0.12 * side, 0.82, 0);
+      pivot.position.set(0.12 * side, 0.84, 0);
       body.add(pivot);
-      var thigh = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.5, 0.19), mat(pal.trouser));
-      thigh.position.set(0, -0.25, 0);
-      pivot.add(thigh);
-      var knee = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.14, 0.21), mat(0x2b3341));
-      knee.position.set(0, -0.52, 0.01);
-      pivot.add(knee);
-      var shin = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.36, 0.17), mat(pal.trouser));
-      shin.position.set(0, -0.72, 0);
-      pivot.add(shin);
-      var boot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.3), mat(pal.boot));
-      boot.position.set(0, -0.9, 0.05);
-      pivot.add(boot);
+      var thigh = mk(new THREE.BoxGeometry(0.18, 0.46, 0.2), pal.trouser);
+      thigh.position.y = -0.23; pivot.add(thigh);
+      var strap = mk(new THREE.BoxGeometry(0.2, 0.05, 0.22), 0x4a3a26);
+      strap.position.y = -0.16; pivot.add(strap);
+      var knee = mk(new THREE.BoxGeometry(0.19, 0.15, 0.21), 0x2b3341);
+      knee.position.set(0, -0.5, 0.015); pivot.add(knee);
+      var kneeTrim = mk(new THREE.BoxGeometry(0.2, 0.03, 0.02), pal.trim);
+      kneeTrim.position.set(0, -0.5, 0.12); pivot.add(kneeTrim);
+      var shin = mk(new THREE.BoxGeometry(0.155, 0.34, 0.175), pal.trouser);
+      shin.position.y = -0.71; pivot.add(shin);
+      var boot = mk(new THREE.BoxGeometry(0.185, 0.16, 0.26), pal.boot);
+      boot.position.set(0, -0.86, 0.03); pivot.add(boot);
+      var toe = mk(new THREE.BoxGeometry(0.19, 0.09, 0.12), 0x2a1a10);
+      toe.position.set(0, -0.9, 0.19); pivot.add(toe);
       return pivot;
     }
     var legL = leg(1), legR = leg(-1);
 
-    /* torso: quilted jacket with green piping and the spade badge */
-    var torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.6, 0.28), mat(pal.jacket));
-    torso.position.set(0, 1.15, 0);
-    body.add(torso);
-    var collar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.3), mat(pal.trim));
-    collar.position.set(0, 1.44, 0);
-    body.add(collar);
-    var beltLine = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.05, 0.29), mat(pal.trim));
-    beltLine.position.set(0, 0.87, 0);
-    body.add(beltLine);
-    var badge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.03), mat(pal.trim));
-    badge.position.set(0.1, 1.24, 0.15);
-    body.add(badge);
-    var strap = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.3), mat(pal.jacketDark));
-    strap.position.set(-0.12, 1.15, 0);
-    body.add(strap);
+    /* ---- torso: navy quilted jacket, green piping, spade badge ---- */
+    var torso = mk(new THREE.BoxGeometry(0.46, 0.62, 0.3), pal.jacket);
+    torso.position.y = 1.15; body.add(torso);
+    var chest = mk(new THREE.BoxGeometry(0.34, 0.5, 0.06), pal.jacketDark);
+    chest.position.set(0, 1.18, 0.17); body.add(chest);
+    /* quilting: a few thin cross strips on the chest */
+    for (var qi = 0; qi < 3; qi++) {
+      var q1 = mk(new THREE.BoxGeometry(0.34, 0.012, 0.012), 0x11161f);
+      q1.position.set(0, 1.02 + qi * 0.16, 0.2); body.add(q1);
+    }
+    /* acid-green piping: collar, hem, shoulder seams */
+    var collar = mk(new THREE.BoxGeometry(0.465, 0.032, 0.305), pal.trim);
+    collar.position.y = 1.45; body.add(collar);
+    var hem = mk(new THREE.BoxGeometry(0.465, 0.028, 0.305), pal.trim);
+    hem.position.y = 0.86; body.add(hem);
+    [-1, 1].forEach(function (sd) {
+      var seam = mk(new THREE.BoxGeometry(0.014, 0.5, 0.305), pal.trim);
+      seam.position.set(0.23 * sd, 1.16, 0); body.add(seam);
+    });
+    /* spade badge on the chest: two lobes, a point and a stem */
+    var badgeG = new THREE.Group();
+    badgeG.position.set(0.11, 1.28, 0.205);
+    body.add(badgeG);
+    var lobeL = mk(new THREE.SphereGeometry(0.032, 8, 6), pal.trim);
+    lobeL.position.set(-0.026, 0.012, 0); badgeG.add(lobeL);
+    var lobeR = mk(new THREE.SphereGeometry(0.032, 8, 6), pal.trim);
+    lobeR.position.set(0.026, 0.012, 0); badgeG.add(lobeR);
+    var point = mk(new THREE.ConeGeometry(0.045, 0.06, 8), pal.trim);
+    point.position.set(0, 0.012, 0); badgeG.add(point);
+    var stem = mk(new THREE.BoxGeometry(0.022, 0.05, 0.02), pal.trim);
+    stem.position.set(0, -0.05, 0); badgeG.add(stem);
+    /* shoulder pads */
+    [-1, 1].forEach(function (sd) {
+      var pad = mk(new THREE.SphereGeometry(0.13, 10, 8), pal.jacketDark);
+      pad.scale.set(1, 0.7, 1);
+      pad.position.set(0.24 * sd, 1.4, 0); body.add(pad);
+      var padTrim = mk(new THREE.BoxGeometry(0.05, 0.014, 0.19), pal.trim);
+      padTrim.position.set(0.28 * sd, 1.44, 0); body.add(padTrim);
+    });
 
-    /* arms */
+    /* ---- arms: sleeve, fingerless glove with skin fingertips ---- */
     function arm(side) {
       var pivot = new THREE.Group();
-      pivot.position.set(0.3 * side, 1.38, 0);
+      pivot.position.set(0.3 * side, 1.36, 0);
       body.add(pivot);
-      var upper = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.15), mat(pal.jacketDark));
-      upper.position.set(0, -0.2, 0);
-      pivot.add(upper);
-      var glove = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.16, 0.16), mat(pal.glove));
-      glove.position.set(0, -0.48, 0.02);
-      pivot.add(glove);
+      var upper = mk(new THREE.BoxGeometry(0.14, 0.4, 0.16), pal.jacketDark);
+      upper.position.y = -0.19; pivot.add(upper);
+      var cuff = mk(new THREE.BoxGeometry(0.145, 0.02, 0.165), pal.trim);
+      cuff.position.y = -0.36; pivot.add(cuff);
+      var glove = mk(new THREE.BoxGeometry(0.135, 0.15, 0.15), pal.glove);
+      glove.position.set(0, -0.45, 0.02); pivot.add(glove);
+      var fingers = mk(new THREE.BoxGeometry(0.135, 0.05, 0.06), pal.skin);
+      fingers.position.set(0, -0.52, 0.06); pivot.add(fingers);
       return pivot;
     }
     var armL = arm(1), armR = arm(-1);
 
-    /* head: black bob, face, acid-green spade mask */
+    /* ---- head: black bob, face, acid-green spade mask ---- */
     var head = new THREE.Group();
-    head.position.set(0, 1.62, 0);
+    head.position.y = 1.66;
     body.add(head);
-    var hair = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.32), mat(pal.hair));
-    hair.position.set(0, 0.02, -0.02);
-    head.add(hair);
-    var bobL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.1), mat(pal.hair));
-    bobL.position.set(0.17, -0.08, 0.06);
-    head.add(bobL);
-    var bobR = bobL.clone();
-    bobR.position.x = -0.17;
-    head.add(bobR);
-    var face = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.08), mat(pal.skin));
-    face.position.set(0, -0.02, 0.16);
-    head.add(face);
-    var mask = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.12, 0.05), mat(pal.trim));
-    mask.position.set(0, -0.08, 0.2);
-    head.add(mask);
-    var eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.03), mat(0x12161d));
-    eyeL.position.set(0.06, 0.04, 0.21);
-    head.add(eyeL);
-    var eyeR = eyeL.clone();
-    eyeR.position.x = -0.06;
-    head.add(eyeR);
+    var skull = mk(new THREE.SphereGeometry(0.155, 14, 12), pal.hair);
+    skull.scale.set(1, 1.02, 1.04);
+    head.add(skull);
+    var bobBack = mk(new THREE.BoxGeometry(0.3, 0.2, 0.16), pal.hair);
+    bobBack.position.set(0, -0.06, -0.09); head.add(bobBack);
+    var bobL = mk(new THREE.BoxGeometry(0.07, 0.19, 0.12), pal.hair);
+    bobL.position.set(0.15, -0.07, 0.02); head.add(bobL);
+    var bobR = mk(new THREE.BoxGeometry(0.07, 0.19, 0.12), pal.hair);
+    bobR.position.set(-0.15, -0.07, 0.02); head.add(bobR);
+    var fringe = mk(new THREE.BoxGeometry(0.27, 0.07, 0.06), pal.hair);
+    fringe.position.set(0, 0.07, 0.13); head.add(fringe);
+    var face = mk(new THREE.SphereGeometry(0.125, 12, 10), pal.skin);
+    face.scale.set(1, 1.05, 0.7);
+    face.position.set(0, -0.02, 0.06); head.add(face);
+    var mask = mk(new THREE.BoxGeometry(0.23, 0.11, 0.07), pal.trim);
+    mask.position.set(0, -0.075, 0.115); head.add(mask);
+    /* spade mark on the mask */
+    var mspade = mk(new THREE.ConeGeometry(0.032, 0.045, 6), 0x101a0d);
+    mspade.position.set(0, -0.07, 0.155); head.add(mspade);
+    var eyeL = mk(new THREE.BoxGeometry(0.045, 0.03, 0.02), 0x12161d);
+    eyeL.position.set(0.055, 0.012, 0.172); head.add(eyeL);
+    var eyeR = mk(new THREE.BoxGeometry(0.045, 0.03, 0.02), 0x12161d);
+    eyeR.position.set(-0.055, 0.012, 0.172); head.add(eyeR);
 
-    /* pistol in the right hand */
-    var gun = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.34), mat(0x14181f));
-    gun.position.set(-0.3, 1.12, 0.34);
-    body.add(gun);
+    /* ---- pistol in the right hand + holster on the right thigh ---- */
+    var gun = mk(new THREE.BoxGeometry(0.07, 0.1, 0.3), 0x14181f);
+    gun.position.set(-0.3, 1.06, 0.3); body.add(gun);
+    var grip = mk(new THREE.BoxGeometry(0.06, 0.12, 0.07), 0x0d1015);
+    grip.position.set(-0.3, 0.97, 0.2); body.add(grip);
+    var holster = mk(new THREE.BoxGeometry(0.09, 0.16, 0.1), 0x141821);
+    holster.position.set(-0.19, 0.62, 0.06); body.add(holster);
+    var holsterStrap = mk(new THREE.BoxGeometry(0.21, 0.04, 0.22), 0x4a3a26);
+    holsterStrap.position.set(-0.12, 0.68, 0.02); body.add(holsterStrap);
 
-    /* blob shadow */
-    var sh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16), mat(0x000000, { transparent: true, opacity: 0.28 }));
+    /* soft blob shadow under the feet */
+    var sh = new THREE.Mesh(new THREE.CircleGeometry(0.5, 18),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.26 }));
     sh.rotation.x = -Math.PI / 2;
-    sh.position.y = 0.02;
+    sh.position.y = 0.015;
     root.add(sh);
 
+    root.traverse(function (o) {
+      if (o.isMesh && o.geometry && o.geometry.type !== 'CircleGeometry') o.castShadow = true;
+    });
     root.userData = { legL: legL, legR: legR, armL: armL, armR: armR, body: body, gun: gun, head: head };
     return root;
   }
@@ -354,7 +396,7 @@
   buildBuggy(7, 12, 0.4);
 
   /* ---------------- camera + input ---------------- */
-  var camYaw = 0, camPitch = 0.18, camDist = CFG.camDist;
+  var camYaw = 0, camPitch = 0.18, camDist = CFG.camDist, inspecting = false;
   var keys = {};
   var joy = { active: false, x: 0, y: 0 };
   var look = { active: false, id: -1, x: 0, y: 0 };
@@ -777,8 +819,13 @@
     var camY = CFG.camHeight + camDist * Math.sin(camPitch);
     /* over-the-shoulder: camera sits a little to the right so the crosshair is clear */
     var ox = -Math.cos(camYaw) * 0.7, oz = Math.sin(camYaw) * 0.7;
+    if (inspecting) return;
     camera.position.set(camX + ox, camY, camZ + oz);
     camera.lookAt(player.x + Math.sin(camYaw) * 22 + ox, 1.45, player.z + Math.cos(camYaw) * 22 + oz);
+
+    sun.position.set(player.x + 28, 52, player.z + 20);
+    sun.target.position.set(player.x, 0, player.z);
+    sun.target.updateMatrixWorld();
 
     if (!matchOver) updateBots(dt);
     updateCombat(dt);
@@ -831,6 +878,7 @@
     bots: function () { return bots.map(function (b) { return { x: b.x, z: b.z, hp: b.hp, alive: b.alive }; }); },
     shoot: function () { playerShoot(); },
     auto: function (on) { firing = !!on; },
+    inspect: function (on) { inspecting = !!on; },
     reload: function () { startReload(); },
     hurt: function (n) { hurtPlayer(n); },
     killAll: function () { bots.forEach(function (b) { if (b.alive) killBot(b); }); },
