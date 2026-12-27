@@ -54,12 +54,37 @@ const GameMap = {
       const p = this._freeSpot(rng, 40, 60);
       if (p) this.addWall(p.x, p.y, 90 + rng()*70, 20, 'sandbag');
     }
-    // trees + rocks
-    for (let i=0;i<64;i++){
-      const p = this._freeSpot(rng, 30, 60);
-      if (p) this.obstacles.push({ t:'circle', kind:'tree', x:p.x, y:p.y, r:20+rng()*16 });
+    // pine forests: dense clusters, like the concept island
+    const forestCenters = [];
+    for (let i=0;i<10;i++){
+      const p = this._freeSpot(rng, 250, 230);
+      if (p) forestCenters.push(p);
     }
-    for (let i=0;i<40;i++){
+    for (const c of forestCenters){
+      const R = 180 + rng()*130;
+      const n = 32 + Math.floor(rng()*26);
+      for (let i=0;i<n;i++){
+        const ang = rng()*6.284, d = Math.pow(rng(), 0.62)*R;
+        const x = c.x + Math.cos(ang)*d, y = c.y + Math.sin(ang)*d;
+        if (x < 80 || y < 80 || x > this.W-80 || y > this.H-80) continue;
+        if (this.blocked(x, y, 24)) continue;
+        this.obstacles.push({ t:'circle', kind:'tree', x, y, r: 18+rng()*15 });
+      }
+      for (let i=0;i<14;i++){
+        const ang = rng()*6.284, d = Math.pow(rng(), 0.5)*R*1.2;
+        this.obstacles.push({ t:'decor', kind:'bush', x: c.x+Math.cos(ang)*d, y: c.y+Math.sin(ang)*d, r: 11+rng()*9 });
+      }
+    }
+    // scattered trees, bushes and rocks
+    for (let i=0;i<80;i++){
+      const p = this._freeSpot(rng, 30, 60);
+      if (p) this.obstacles.push({ t:'circle', kind:'tree', x:p.x, y:p.y, r:19+rng()*15 });
+    }
+    for (let i=0;i<70;i++){
+      const p = this._freeSpot(rng, 18, 60);
+      if (p) this.obstacles.push({ t:'decor', kind:'bush', x:p.x, y:p.y, r:10+rng()*9 });
+    }
+    for (let i=0;i<48;i++){
       const p = this._freeSpot(rng, 26, 60);
       if (p) this.obstacles.push({ t:'circle', kind:'rock', x:p.x, y:p.y, r:16+rng()*22 });
     }
@@ -124,6 +149,7 @@ const GameMap = {
     this.grid = {};
     const c = this.cell;
     for (const o of this.obstacles){
+      if (o.t === 'decor') continue;
       const x0 = o.t === 'rect' ? o.x : o.x - o.r;
       const y0 = o.t === 'rect' ? o.y : o.y - o.r;
       const x1 = o.t === 'rect' ? o.x + o.w : o.x + o.r;
@@ -162,6 +188,7 @@ const GameMap = {
   },
 
   _hit(o, x, y, r){
+    if (o.t === 'decor') return false;
     if (o.t === 'rect'){
       return x > o.x - r && x < o.x + o.w + r && y > o.y - r && y < o.y + o.h + r;
     }
@@ -342,6 +369,67 @@ const GameMap = {
         g.fillStyle = '#6b4a2a'; g.fillRect(o.x*s,o.y*s,o.w*s,o.h*s);
         g.strokeStyle = '#8d6437'; g.lineWidth = 2*s;
         g.strokeRect(o.x*s,o.y*s,o.w*s,o.h*s);
+      } else if (o.kind === 'bush'){
+        const bx = o.x*s, by = o.y*s, br = o.r*s;
+        g.fillStyle = 'rgba(0,0,0,.25)';
+        g.beginPath(); g.ellipse(bx + br*0.3, by + br*0.34, br, br*0.8, 0, 0, 6.284); g.fill();
+        g.fillStyle = '#1e4a2e';
+        g.beginPath(); g.arc(bx, by, br, 0, 6.284); g.fill();
+        g.fillStyle = '#2d6b3e';
+        g.beginPath(); g.arc(bx - br*0.22, by - br*0.24, br*0.62, 0, 6.284); g.fill();
+        g.fillStyle = 'rgba(170,235,140,.45)';
+        g.beginPath(); g.arc(bx - br*0.3, by - br*0.34, br*0.22, 0, 6.284); g.fill();
+      } else if (o.kind === 'rock'){
+        const rx = o.x*s, ry = o.y*s, rr = o.r*s;
+        g.fillStyle = 'rgba(0,0,0,.34)';
+        g.beginPath(); g.ellipse(rx + rr*0.25, ry + rr*0.3, rr, rr*0.85, 0, 0, 6.284); g.fill();
+        g.fillStyle = '#3a404c';
+        g.beginPath(); g.arc(rx, ry, rr, 0, 6.284); g.fill();
+        g.fillStyle = '#4d5567';
+        g.beginPath(); g.arc(rx - rr*0.22, ry - rr*0.24, rr*0.66, 0, 6.284); g.fill();
+        g.fillStyle = '#636c81';
+        g.beginPath(); g.arc(rx - rr*0.34, ry - rr*0.38, rr*0.34, 0, 6.284); g.fill();
+        g.strokeStyle = 'rgba(10,14,20,.55)'; g.lineWidth = 1.2*s;
+        g.beginPath(); g.arc(rx, ry, rr*0.98, 0, 6.284); g.stroke();
+      } else if (o.kind === 'tree'){
+        const cx = o.x*s, cy = o.y*s, rr = o.r*s;
+        const star = (cx, cy, r, pts, inner, rot) => {
+          g.beginPath();
+          for (let i=0;i<pts*2;i++){
+            const ang = rot + i*Math.PI/pts;
+            const rad = i%2 ? r*inner : r;
+            const px = cx + Math.cos(ang)*rad, py = cy + Math.sin(ang)*rad;
+            i ? g.lineTo(px,py) : g.moveTo(px,py);
+          }
+          g.closePath();
+        };
+        // cast shadow
+        g.fillStyle = 'rgba(0,0,0,.38)';
+        star(cx + rr*0.34, cy + rr*0.4, rr*1.02, 9, 0.62, o.r);
+        g.fill();
+        // pine canopy: spiky rosette
+        g.fillStyle = '#123222';
+        star(cx, cy, rr, 9, 0.55, o.r);
+        g.fill();
+        g.fillStyle = '#1d4c2e';
+        star(cx - rr*0.06, cy - rr*0.08, rr*0.78, 9, 0.55, o.r + 0.2);
+        g.fill();
+        g.fillStyle = '#2c6b3f';
+        star(cx - rr*0.12, cy - rr*0.14, rr*0.5, 8, 0.58, o.r + 0.4);
+        g.fill();
+        g.fillStyle = 'rgba(150,225,140,.42)';
+        star(cx - rr*0.16, cy - rr*0.18, rr*0.24, 6, 0.5, o.r + 0.7);
+        g.fill();
+      } else if (o.kind === 'bush'){
+        const bx = o.x*s, by = o.y*s, br = o.r*s;
+        g.fillStyle = 'rgba(0,0,0,.25)';
+        g.beginPath(); g.ellipse(bx + br*0.3, by + br*0.34, br, br*0.8, 0, 0, 6.284); g.fill();
+        g.fillStyle = '#1e4a2e';
+        g.beginPath(); g.arc(bx, by, br, 0, 6.284); g.fill();
+        g.fillStyle = '#2d6b3e';
+        g.beginPath(); g.arc(bx - br*0.22, by - br*0.24, br*0.62, 0, 6.284); g.fill();
+        g.fillStyle = 'rgba(170,235,140,.45)';
+        g.beginPath(); g.arc(bx - br*0.3, by - br*0.34, br*0.22, 0, 6.284); g.fill();
       } else if (o.kind === 'rock'){
         const rx = o.x*s, ry = o.y*s, rr = o.r*s;
         g.fillStyle = 'rgba(0,0,0,.34)';
