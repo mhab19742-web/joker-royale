@@ -7,6 +7,7 @@
   UI.bind();
   UI.drawMenuBg();
   window.addEventListener('resize', function(){ UI.drawMenuBg(); });
+  window.addEventListener('orientationchange', function(){ setTimeout(function(){ UI.drawMenuBg(); }, 250); });
 
   /* simple autopilot used for automated play-testing (not wired to any UI) */
   let autopilot = false;
