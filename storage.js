@@ -5,10 +5,13 @@ const Profile = {
   load(){
     let d = null;
     try { d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch(e){ d = null; }
+    const stdOwned = WEAPON_ORDER.map(function(w){ return w + '_std'; });
+    const stdEquip = {};
+    WEAPON_ORDER.forEach(function(w){ stdEquip[w] = w + '_std'; });
     const base = {
       coins: CFG.startCoins,
-      owned: ['pistol_std','smg_std','sniper_std','shotgun_std'],
-      equipped: { pistol:'pistol_std', smg:'smg_std', sniper:'sniper_std', shotgun:'shotgun_std' },
+      owned: stdOwned.slice(),
+      equipped: stdEquip,
       redeemed: [],
       stats: { matches:0, wins:0, kills:0, bestPlace:0 },
       muted: false
@@ -18,6 +21,11 @@ const Profile = {
     this.data.equipped = Object.assign(base.equipped, (d && d.equipped) || {});
     if (!Array.isArray(this.data.owned)) this.data.owned = base.owned;
     if (!Array.isArray(this.data.redeemed)) this.data.redeemed = [];
+    WEAPON_ORDER.forEach(function(w){
+      const id = w + '_std';
+      if (this.data.owned.indexOf(id) === -1) this.data.owned.push(id);
+      if (!this.data.equipped[w]) this.data.equipped[w] = id;
+    }, this);
     this.save();
     return this.data;
   },
