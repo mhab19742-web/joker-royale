@@ -13,6 +13,7 @@ function makeFighter(opts){
     weapon: 'pistol', bags: {}, fireT: 0, reloading: false, reloadT: 0,
     kills: 0, hitT: 0, skinId: 'pistol_std', name: opts.name || '',
     tint: opts.isBot ? BOT_TINTS[Math.floor(Math.random()*BOT_TINTS.length)] : '#2f6bff',
+    charId: opts.isBot ? ('bot' + Math.floor(Math.random()*4)) : (typeof Profile !== 'undefined' ? Profile.equippedChar() : 'op'),
     tone: Math.floor(Math.random()*SKIN_TONES.length), walk: 0,
     ai: null, lastHitBy: null, spawnT: 0
   };
@@ -185,8 +186,8 @@ function drawFighter(ctx, f, t){
   ctx.rotate(f.angle);
 
   // baked operator sprite (helmet, mask, vest, pouches, boots)
-  const art = Art.char(f.isBot ? 'bot' : 'player');
-  const k = (R * 3.55) / art.w;
+  const art = Art.char(f.charId || (f.isBot ? 'bot0' : 'op'));
+  const k = (R * 4.75) / art.w;
   ctx.save();
   ctx.translate(sw * 1.1, 0);
   ctx.drawImage(art.cv, -art.w * k / 2, -art.h * k / 2, art.w * k, art.h * k);
