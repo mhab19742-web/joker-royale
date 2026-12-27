@@ -353,6 +353,57 @@ const GameMap = {
         g.fill();
       }
     }
+    // area ground: concrete, sand and tilled soil under each named area
+    for (const a of this.areas){
+      const cx = a.x*s, cy = a.y*s, R = a.r*1.12*s;
+      const col = a.kind === 'factory' ? ['92,98,110','#4a5058']
+                : a.kind === 'port'    ? ['150,132,96','#6b6152']
+                : a.kind === 'farm'    ? ['96,74,46','#4a3a24']
+                :                        ['110,96,72','#5a5040'];
+      const grd = g.createRadialGradient(cx, cy, R*0.2, cx, cy, R);
+      grd.addColorStop(0, 'rgba('+col[0]+',.75)');
+      grd.addColorStop(0.72, 'rgba('+col[0]+',.55)');
+      grd.addColorStop(1, 'rgba('+col[0]+',0)');
+      g.fillStyle = grd;
+      g.beginPath(); g.arc(cx, cy, R, 0, 6.284); g.fill();
+      // surface detail
+      if (a.kind === 'factory'){
+        g.strokeStyle = 'rgba(30,36,44,.35)'; g.lineWidth = 1.6*s;
+        for (let x = -R; x < R; x += 46*s){
+          g.beginPath();
+          const yh = Math.sqrt(Math.max(0, R*R - x*x));
+          g.moveTo(cx + x, cy - yh); g.lineTo(cx + x, cy + yh); g.stroke();
+        }
+        for (let y = -R; y < R; y += 46*s){
+          g.beginPath();
+          const xw = Math.sqrt(Math.max(0, R*R - y*y));
+          g.moveTo(cx - xw, cy + y); g.lineTo(cx + xw, cy + y); g.stroke();
+        }
+      } else if (a.kind === 'port'){
+        g.fillStyle = 'rgba(210,196,150,.18)';
+        for (let i=0;i<70;i++){
+          const ang = rng()*6.284, d = Math.sqrt(rng())*R*0.95;
+          g.beginPath();
+          g.arc(cx + Math.cos(ang)*d, cy + Math.sin(ang)*d, (2+rng()*5)*s, 0, 6.284);
+          g.fill();
+        }
+      } else if (a.kind === 'farm'){
+        g.strokeStyle = 'rgba(40,28,14,.5)'; g.lineWidth = 5*s;
+        for (let y = -R*0.8; y < R*0.8; y += 26*s){
+          const xw = Math.sqrt(Math.max(0, R*R - y*y));
+          g.beginPath(); g.moveTo(cx - xw*0.85, cy + y); g.lineTo(cx + xw*0.85, cy + y); g.stroke();
+        }
+      } else {
+        g.fillStyle = 'rgba(70,58,40,.30)';
+        for (let i=0;i<40;i++){
+          const ang = rng()*6.284, d = Math.sqrt(rng())*R*0.9;
+          g.beginPath();
+          g.arc(cx + Math.cos(ang)*d, cy + Math.sin(ang)*d, (6+rng()*18)*s, 0, 6.284);
+          g.fill();
+        }
+      }
+    }
+
     // roads
     const road = (x,y,w,h) => {
       g.fillStyle = '#31353e'; g.fillRect(x*s,y*s,w*s,h*s);
