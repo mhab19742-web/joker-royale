@@ -5,6 +5,8 @@
   Game.init($('game'));
   Input.init();
   UI.bind();
+  UI.drawMenuBg();
+  window.addEventListener('resize', function(){ UI.drawMenuBg(); });
 
   /* simple autopilot used for automated play-testing (not wired to any UI) */
   let autopilot = false;
