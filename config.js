@@ -24,27 +24,55 @@ const CFG = {
 };
 
 const WEAPONS = {
-  pistol:  { key:'pistol',  name:'مسدس',        dmg:20, rate:0.30, mag:12, reload:1.15, spread:0.045, speed:900,  range:700,  pellets:1, auto:false, kick:1.4, sfx:'pistol' },
-  smg:     { key:'smg',     name:'رشاش',        dmg:11, rate:0.085,mag:32, reload:1.70, spread:0.105, speed:960,  range:600,  pellets:1, auto:true,  kick:0.9, sfx:'smg' },
-  sniper:  { key:'sniper',  name:'بندقية قنص',  dmg:70, rate:1.55, mag:5,  reload:2.60, spread:0.008, speed:1900, range:1500, pellets:1, auto:false, kick:4.5, sfx:'sniper' },
-  shotgun: { key:'shotgun', name:'شوزن',        dmg:12, rate:0.85, mag:6,  reload:2.30, spread:0.185, speed:820,  range:400,  pellets:6, auto:false, kick:3.2, sfx:'shotgun' }
+  pistol:     { key:'pistol',     name:'مسدس',          dmg:20, rate:0.30, mag:12, reload:1.15, spread:0.045, speed:900,  range:700,  pellets:1, auto:false, kick:1.4, sfx:'pistol',     kind:'pistol' },
+  pistolAuto: { key:'pistolAuto', name:'مسدس آلي',      dmg:15, rate:0.14, mag:18, reload:1.35, spread:0.075, speed:920,  range:620,  pellets:1, auto:true,  kick:1.1, sfx:'pistolAuto', kind:'pistolAuto' },
+  smg:        { key:'smg',        name:'رشاش SMG',      dmg:11, rate:0.085,mag:32, reload:1.70, spread:0.105, speed:960,  range:600,  pellets:1, auto:true,  kick:0.9, sfx:'smg',        kind:'smg' },
+  ar:         { key:'ar',         name:'بندقية AR',     dmg:18, rate:0.12, mag:30, reload:1.90, spread:0.055, speed:1150, range:900,  pellets:1, auto:true,  kick:1.6, sfx:'ar',         kind:'ar' },
+  dmr:        { key:'dmr',        name:'بندقية DMR',    dmg:42, rate:0.55, mag:10, reload:2.10, spread:0.020, speed:1600, range:1250, pellets:1, auto:false, kick:2.6, sfx:'dmr',        kind:'dmr' },
+  sniper:     { key:'sniper',     name:'بندقية قنص',    dmg:78, rate:1.55, mag:5,  reload:2.60, spread:0.008, speed:1900, range:1500, pellets:1, auto:false, kick:4.5, sfx:'sniper',     kind:'sniper' },
+  shotgun:    { key:'shotgun',    name:'شوزن',          dmg:12, rate:0.85, mag:6,  reload:2.30, spread:0.185, speed:820,  range:400,  pellets:6, auto:false, kick:3.2, sfx:'shotgun',    kind:'shotgun' },
+  lmg:        { key:'lmg',        name:'رشاش ثقيل LMG', dmg:16, rate:0.10, mag:75, reload:3.20, spread:0.090, speed:1000, range:850,  pellets:1, auto:true,  kick:1.8, sfx:'lmg',        kind:'lmg' }
 };
-const WEAPON_ORDER = ['pistol','smg','shotgun','sniper'];
+const WEAPON_ORDER = ['pistol','pistolAuto','smg','ar','dmr','sniper','shotgun','lmg'];
 
-/* Skins: look only. colors[0] = body, colors[1] = accent, pattern is drawn on the gun */
-const SKINS = [
-  { id:'pistol_std',     weapon:'pistol',  name:'المسدس الأساسي', price:0,   colors:['#9aa4b2','#4b5563'], pattern:'none' },
-  { id:'pistol_fire',    weapon:'pistol',  name:'نار',            price:150, colors:['#ff6b2c','#ffd166'], pattern:'flame' },
-  { id:'pistol_ice',     weapon:'pistol',  name:'تلج',            price:150, colors:['#7fd7ff','#e6f7ff'], pattern:'ice' },
-  { id:'smg_std',        weapon:'smg',     name:'الرشاش الأساسي', price:0,   colors:['#8b95a8','#3d4657'], pattern:'none' },
-  { id:'smg_neon',       weapon:'smg',     name:'نيون',           price:220, colors:['#39ff14','#0d2b0d'], pattern:'neon' },
-  { id:'smg_desert',     weapon:'smg',     name:'صحرا',           price:220, colors:['#c2a26b','#6b5231'], pattern:'stripe' },
-  { id:'sniper_std',     weapon:'sniper',  name:'القنص الأساسي',  price:0,   colors:['#7f8a9e','#2f3746'], pattern:'none' },
-  { id:'sniper_gold',    weapon:'sniper',  name:'ذهبي',           price:420, colors:['#ffd700','#8a6d00'], pattern:'gold' },
-  { id:'shotgun_std',    weapon:'shotgun', name:'الشوزن الأساسي', price:0,   colors:['#8d7f6d','#3b332a'], pattern:'none' },
-  { id:'shotgun_toxic',  weapon:'shotgun', name:'توكسيك',         price:260, colors:['#a6ff00','#2a3a00'], pattern:'dots' },
-  { id:'shotgun_crimson',weapon:'shotgun', name:'كريمزون',        price:260, colors:['#ff2d55','#5a0010'], pattern:'stripe' }
-];
+/* skins: look only. 3 per weapon (one free default). colors[0] body, colors[1] accent */
+const SKIN_THEMES = {
+  std:   { name:'الأساسي', price:0,   colors:['#8f97a6','#4a5261'], pattern:'none' },
+  fire:  { name:'نار',     price:150, colors:['#ff6b2c','#ffd166'], pattern:'flame' },
+  ice:   { name:'تلج',     price:150, colors:['#7fd7ff','#e6f7ff'], pattern:'ice' },
+  silver:{ name:'فضي',     price:180, colors:['#c9d2e0','#69728a'], pattern:'stripe' },
+  neon:  { name:'نيون',    price:240, colors:['#39ff14','#0d2b0d'], pattern:'neon' },
+  desert:{ name:'صحرا',    price:220, colors:['#c2a26b','#6b5231'], pattern:'stripe' },
+  forest:{ name:'غابة',    price:260, colors:['#4f8f4a','#1d3a1c'], pattern:'dots' },
+  crimson:{name:'كريمزون', price:300, colors:['#ff2d55','#5a0010'], pattern:'stripe' },
+  blue:  { name:'أزرق',    price:280, colors:['#3f7bff','#12225c'], pattern:'stripe' },
+  grey:  { name:'رمادي',   price:280, colors:['#9aa4b2','#3d4450'], pattern:'dots' },
+  gold:  { name:'ذهبي',    price:420, colors:['#ffd700','#8a6d00'], pattern:'gold' },
+  toxic: { name:'توكسيك',  price:260, colors:['#a6ff00','#2a3a00'], pattern:'dots' },
+  steel: { name:'فولاذي',  price:320, colors:['#aeb8c9','#4b5468'], pattern:'stripe' },
+  jade:  { name:'يشم',     price:340, colors:['#3fd6a8','#0d3b2c'], pattern:'dots' }
+};
+const SKIN_PLAN = {
+  pistol:     ['std','fire','ice'],
+  pistolAuto: ['std','silver','neon'],
+  smg:        ['std','neon','desert'],
+  ar:         ['std','forest','crimson'],
+  dmr:        ['std','blue','grey'],
+  sniper:     ['std','gold','ice'],
+  shotgun:    ['std','toxic','crimson'],
+  lmg:        ['std','steel','gold']
+};
+const SKINS = [];
+WEAPON_ORDER.forEach(function(w){
+  (SKIN_PLAN[w] || ['std']).forEach(function(th){
+    const t = SKIN_THEMES[th];
+    SKINS.push({
+      id: w + '_' + th, weapon: w, theme: th,
+      name: t.name,
+      price: t.price, colors: t.colors, pattern: t.pattern
+    });
+  });
+});
 const SKIN_BY_ID = {};
 SKINS.forEach(s => { SKIN_BY_ID[s.id] = s; });
 
