@@ -111,6 +111,9 @@
   }
 
   /* a building: 4 walls, one with a doorway gap, no roof so the camera can see in */
+  var houses = [];
+  var glassMat = mat(0x2f4a6b, { emissive: 0x0d1a2c });
+
   function buildHouse(x, z, w, d, h, wallMat, rotY) {
     rotY = rotY || 0;
     var wallT = 0.45;
@@ -140,6 +143,40 @@
     var fl = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.12, d - 0.2), M.floor);
     fl.position.set(0, 0.06, 0);
     group.add(fl);
+    /* windows sit just proud of the wall's outer face */
+    function windowAt(px, pz, alongX) {
+      var win = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 1.6 : 0.18, 1.1, alongX ? 0.18 : 1.6), glassMat);
+      win.position.set(px, h * 0.62, pz);
+      group.add(win);
+      var sill = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 1.8 : 0.3, 0.12, alongX ? 0.3 : 1.8), M.door);
+      sill.position.set(px, h * 0.62 - 0.62, pz);
+      group.add(sill);
+      var bar = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.1 : 0.22, 1.1, alongX ? 0.22 : 0.1), M.door);
+      bar.position.set(px, h * 0.62, pz);
+      group.add(bar);
+    }
+    var off = wallT / 2 + 0.03;
+    windowAt(-w * 0.26, -d / 2 - off, true);
+    windowAt(w * 0.26, -d / 2 - off, true);
+    windowAt(-w * 0.26, d / 2 + off, true);
+    windowAt(w * 0.26, d / 2 + off, true);
+    windowAt(-w / 2 - off, -d * 0.3, false);
+    windowAt(-w / 2 - off, d * 0.3, false);
+    windowAt(w / 2 + off, -d * 0.34, false);
+    windowAt(w / 2 + off, d * 0.34, false);
+    /* plinth so the walls read as standing on the ground */
+    var plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.34, d + 0.24), M.door);
+    plinth.position.set(0, 0.17, 0);
+    group.add(plinth);
+    /* roof: hidden while the player is inside so the camera keeps its view */
+    var roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.3, d + 0.7), M.roof);
+    roof.position.set(0, h + 0.15, 0);
+    roof.castShadow = true;
+    group.add(roof);
+    var ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.12, 0.5), M.door);
+    ridge.position.set(0, h + 0.34, 0);
+    group.add(ridge);
+
     /* door frame accent */
     part(0.12, h - 0.7, 0.18, w / 2 - 0.24, (h - 0.7) / 2, -doorW / 2, M.door);
     part(0.12, h - 0.7, 0.18, w / 2 - 0.24, (h - 0.7) / 2, doorW / 2, M.door);
@@ -158,6 +195,7 @@
     col(-w / 2, 0, wallT, d);
     col(w / 2, -(doorW + (d - doorW) / 2) / 2, wallT, (d - doorW) / 2);
     col(w / 2, (doorW + (d - doorW) / 2) / 2, wallT, (d - doorW) / 2);
+    houses.push({ x: x, z: z, w: w, d: d, roof: roof, group: group });
     return group;
   }
 
@@ -210,6 +248,52 @@
     addCollider(-10, 12, 6, 0.5);
 
     buildTrees();
+  }
+
+  /* ---------------- loot on the ground ---------------- */
+  var loots = [];
+  var LOOT_DEF = {
+    ammo: { color: 0x3f7bff, glow: 0x1b3a80, label: 'ذخيرة +24' },
+    armor: { color: 0x7fe0a0, glow: 0x1e6b46, label: 'درع +40' }
+  };
+
+  function spawnLoot() {
+    var made = 0, guard = 0;
+    while (made < 14 && guard++ < 300) {
+      var a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 44;
+      var lx = Math.cos(a) * r, lz = Math.sin(a) * r;
+      if (blockedAt(lx, lz, 0.9)) continue;
+      var type = made % 3 === 0 ? 'armor' : 'ammo';
+      var def = LOOT_DEF[type];
+      var g = new THREE.Group();
+      var core = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42),
+        mat(def.color, { emissive: def.glow }));
+      core.position.y = 0.5;
+      g.add(core);
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 6, 18),
+        mat(def.glow, { emissive: def.glow }));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.08;
+      g.add(ring);
+      g.position.set(lx, 0, lz);
+      scene.add(g);
+      loots.push({ x: lx, z: lz, type: type, obj: g, t: Math.random() * 6 });
+      made++;
+    }
+  }
+
+  function pickupCheck() {
+    for (var i = loots.length - 1; i >= 0; i--) {
+      var l = loots[i];
+      if (Math.hypot(player.x - l.x, player.z - l.z) > 1.4) continue;
+      var def = LOOT_DEF[l.type];
+      if (l.type === 'ammo') { ammo.reserve += 24; }
+      else { armor = Math.min(100, armor + 40); }
+      scene.remove(l.obj);
+      loots.splice(i, 1);
+      el.kill.textContent = 'لقطت ' + def.label;
+      el.kill.style.opacity = '1'; killFeedT = 1.4;
+    }
   }
 
   /* ---------------- character ---------------- */
@@ -631,6 +715,10 @@
 
   function hurtPlayer(n) {
     if (matchOver) return;
+    if (armor > 0) {
+      var soak = Math.min(armor, n * 0.6);
+      armor -= soak; n -= soak;
+    }
     hp -= n;
     el.hit.style.opacity = '0.9';
     setTimeout(function () { el.hit.style.opacity = '0'; }, 120);
@@ -780,6 +868,7 @@
   window.addEventListener('keyup', function (e) { if (e.code === 'Space') firing = false; });
 
   spawnBots();
+  spawnLoot();
 
   /* ---------------- loop ---------------- */
   var clock = new THREE.Clock();
@@ -877,6 +966,20 @@
     camera.position.set(camX + ox, camY, camZ + oz);
     camera.lookAt(player.x + Math.sin(camYaw) * 22 + ox, 1.45, player.z + Math.cos(camYaw) * 22 + oz);
 
+    /* hide the roof of the house the player is standing in */
+    for (var hi = 0; hi < houses.length; hi++) {
+      var hs = houses[hi];
+      var inside = Math.abs(player.x - hs.x) < hs.w / 2 && Math.abs(player.z - hs.z) < hs.d / 2;
+      hs.roof.visible = !inside;
+    }
+    /* loot spins and gets picked up */
+    for (var li = 0; li < loots.length; li++) {
+      loots[li].t += dt;
+      loots[li].obj.rotation.y += dt * 1.6;
+      loots[li].obj.position.y = Math.sin(loots[li].t * 2) * 0.06;
+    }
+    if (!matchOver && !buggy.driving) pickupCheck();
+
     sun.position.set(player.x + 28, 52, player.z + 20);
     sun.target.position.set(player.x, 0, player.z);
     sun.target.updateMatrixWorld();
@@ -933,6 +1036,7 @@
     shoot: function () { playerShoot(); },
     auto: function (on) { firing = !!on; },
     inspect: function (on) { inspecting = !!on; },
+    loot: function () { return loots.map(function (l) { return { x: l.x, z: l.z, type: l.type }; }); },
     vehicle: function () { return { driving: buggy.driving, x: buggy.x, z: buggy.z, speed: buggy.speed, yaw: buggy.yaw }; },
     toggleVehicle: function () { toggleVehicle(); },
     warpBuggy: function (x, z) { buggy.x = x; buggy.z = z; buggy.obj.position.set(x, 0, z); },
