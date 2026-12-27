@@ -147,97 +147,12 @@ function gunPattern(ctx, x, y, w, h, pattern, accent){
   }
 }
 
-/* side view gun, muzzle toward +x, rear at x=0, centred on y=0 */
+/* side view gun sprite: baked once in art.js, blitted here (rear at x=0, centred on y=0) */
 function drawGunSprite(ctx, key, skin, s){
-  const kind = (WEAPONS[key] && WEAPONS[key].kind) || key || 'pistol';
-  const body = skin ? skin.colors[0] : '#8f97a6';
-  const accent = skin ? skin.colors[1] : '#4a5261';
-  const pattern = skin ? skin.pattern : 'none';
-  ctx.save();
-  ctx.scale(s || 1, s || 1);
-  const dark = '#222833';
-  const steel = '#c3cbd8';
-
-  const block = (x, y, w, h, c) => {
-    ctx.fillStyle = 'rgba(6,10,18,.75)';
-    ctx.fillRect(x - 1.2, y - 1.2, w + 2.4, h + 2.4);
-    ctx.fillStyle = c; ctx.fillRect(x, y, w, h);
-  };
-  const barrel = (x, w, h) => { block(x, -h/2, w, h, steel); block(x, -h/2, w, Math.max(1, h*0.3), 'rgba(255,255,255,.35)'); };
-
-  if (kind === 'pistol' || kind === 'pistolAuto'){
-    const L = kind === 'pistol' ? 26 : 31;
-    block(0, -4, L - 4, 8, body);           // slide
-    barrel(L - 6, 6, 4);                     // muzzle
-    block(2, 3, 8, 13, dark);                // grip
-    block(3, 4, 6, 11, accent);              // grip panel
-    block(6, 4, 10, 5, 'rgba(0,0,0,.35)');   // ejection port
-    if (kind === 'pistolAuto') block(10, 6, 7, 12, accent); // extended mag
-    gunPattern(ctx, 1, -3, L - 6, 6, pattern, accent);
-  } else if (kind === 'smg'){
-    block(-4, -3, 8, 6, dark);               // stock
-    block(0, -5, 30, 10, body);              // body
-    barrel(30, 10, 4);
-    block(4, 5, 9, 16, dark);                // mag
-    block(5, 6, 7, 14, accent);
-    block(14, 5, 7, 11, dark);               // grip
-    block(20, -8, 8, 3, accent);             // rail
-    gunPattern(ctx, 2, -4, 26, 8, pattern, accent);
-  } else if (kind === 'ar'){
-    block(-6, -3, 8, 6, dark);               // stock
-    block(0, -5, 40, 10, body);              // receiver
-    barrel(40, 12, 4);
-    block(10, 5, 9, 18, dark);               // curved mag
-    block(11, 6, 7, 16, accent);
-    block(24, 5, 7, 11, dark);               // grip
-    block(6, -10, 12, 3, accent);            // rail
-    block(34, -7, 5, 2, steel);              // sight
-    gunPattern(ctx, 2, -4, 34, 8, pattern, accent);
-  } else if (kind === 'dmr'){
-    block(-8, -3, 9, 6, dark);
-    block(0, -5, 44, 10, body);
-    barrel(44, 14, 3.6);
-    block(10, 5, 8, 16, dark);
-    block(11, 6, 6, 14, accent);
-    block(24, 5, 7, 11, dark);
-    block(12, -13, 18, 6, dark);             // scope body
-    block(13, -12, 16, 3, accent);
-    block(20, -7, 3, 3, dark);
-    gunPattern(ctx, 2, -4, 38, 8, pattern, accent);
-  } else if (kind === 'sniper'){
-    block(-10, -3, 12, 6, dark);
-    block(0, -5, 30, 10, body);
-    barrel(30, 38, 3);
-    block(8, 5, 8, 15, dark);
-    block(9, 6, 6, 13, accent);
-    block(24, 5, 7, 10, dark);
-    block(8, -15, 24, 7, dark);              // long scope
-    block(9, -14, 22, 3, accent);
-    block(18, -8, 3, 4, dark);
-    block(34, 2, 6, 4, steel);               // bipod mount
-    gunPattern(ctx, 2, -4, 26, 8, pattern, accent);
-  } else if (kind === 'shotgun'){
-    block(-8, -3, 10, 6, dark);              // stock
-    block(0, -5, 34, 10, body);
-    barrel(34, 14, 7);
-    block(14, 5, 16, 6, accent);             // pump
-    block(26, 5, 7, 11, dark);               // grip
-    gunPattern(ctx, 2, -4, 30, 8, pattern, accent);
-  } else { /* lmg */
-    block(-10, -4, 12, 8, dark);
-    block(0, -6, 40, 12, body);
-    barrel(40, 20, 4.5);
-    ctx.fillStyle = dark;
-    ctx.beginPath(); ctx.arc(16, 12, 11, 0, 6.284); ctx.fill();   // drum
-    ctx.fillStyle = accent;
-    ctx.beginPath(); ctx.arc(16, 12, 6.5, 0, 6.284); ctx.fill();
-    block(30, 6, 8, 12, dark);               // grip
-    block(46, 4, 4, 14, steel);              // bipod leg
-    block(46, -18, 4, 14, steel);
-    block(8, -10, 16, 3, accent);
-    gunPattern(ctx, 2, -5, 36, 10, pattern, accent);
-  }
-  ctx.restore();
+  const a = Art.gun(key, skin && skin.id);
+  const k = s || 1;
+  const w = a.w * k, h = a.h * k;
+  ctx.drawImage(a.cv, 0, -h / 2, w, h);
 }
 
 /* ---------------- drawing ---------------- */
@@ -248,66 +163,55 @@ function drawFighter(ctx, f, t){
   if (!f.alive) return;
   const skin = SKIN_BY_ID[f.skinId] || SKIN_BY_ID[f.weapon + '_std'];
   const team = f.isBot ? (f.tint || BOT_TINTS[0]) : '#2f6bff';
-  const teamDark = f.isBot ? '#6d1620' : '#1a3a8f';
-  const tone = SKIN_TONES[f.tone || 0];
   const walk = f.walk || 0;
-  const sw = Math.sin(walk) * 3.2;
+  const sw = Math.sin(walk);
   const R = f.r;
+  const w = WEAPONS[f.weapon] || WEAPONS.pistol;
+  const glen = (GUN_LEN[f.weapon] || 30);
+
+  // shadow + team ring, unrotated
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.fillStyle = 'rgba(0,0,0,.42)';
+  ctx.beginPath(); ctx.ellipse(2, R * 0.62, R * 1.5, R * 1.05, 0, 0, 6.284); ctx.fill();
+  ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = team; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(0, 0, R * 1.55, 0, 6.284); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.restore();
 
   ctx.save();
   ctx.translate(f.x, f.y);
-  ctx.fillStyle = 'rgba(0,0,0,.38)';
-  ctx.beginPath(); ctx.ellipse(3, 7, R*1.25, R*0.9, 0, 0, 6.284); ctx.fill();
   ctx.rotate(f.angle);
 
-  // legs
-  ctx.fillStyle = '#242b38';
-  ctx.beginPath(); ctx.ellipse(-R*0.15 + sw*0.5, -R*0.55, R*0.62, R*0.34, 0, 0, 6.284); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(-R*0.15 - sw*0.5,  R*0.55, R*0.62, R*0.34, 0, 0, 6.284); ctx.fill();
-  ctx.fillStyle = '#141a24';
-  ctx.beginPath(); ctx.arc(R*0.34 + sw*0.5, -R*0.55, R*0.26, 0, 6.284); ctx.fill();
-  ctx.beginPath(); ctx.arc(R*0.34 - sw*0.5,  R*0.55, R*0.26, 0, 6.284); ctx.fill();
-
-  // torso
-  const grad = ctx.createLinearGradient(-R, -R, R, R);
-  grad.addColorStop(0, f.hitT > 0 ? '#ffffff' : team);
-  grad.addColorStop(1, teamDark);
-  ctx.fillStyle = grad;
-  ctx.beginPath(); ctx.ellipse(0, 0, R*1.02, R*1.28, 0, 0, 6.284); ctx.fill();
-  // vest
-  if (f.armor > 0){
-    ctx.fillStyle = 'rgba(120,180,255,.55)';
-    ctx.beginPath(); ctx.ellipse(R*0.05, 0, R*0.62, R*1.05, 0, 0, 6.284); ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.stroke();
-
-  // arms + gun
-  const gl = f.weapon === 'sniper' ? 30 : (f.weapon === 'shotgun' ? 23 : (f.weapon === 'smg' ? 21 : 17));
-  const gw = f.weapon === 'shotgun' ? 7 : (f.weapon === 'sniper' ? 5 : 6);
-  ctx.fillStyle = tone;
-  ctx.beginPath(); ctx.ellipse(R*0.55, -R*0.62, R*0.42, R*0.28, -0.5, 0, 6.284); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(R*0.55,  R*0.62, R*0.42, R*0.28,  0.5, 0, 6.284); ctx.fill();
-
-  const glen = (GUN_LEN[f.weapon] || 30);
+  // baked operator sprite (helmet, mask, vest, pouches, boots)
+  const art = Art.char(f.isBot ? 'bot' : 'player');
+  const k = (R * 3.55) / art.w;
   ctx.save();
-  ctx.translate(R*0.72, 0);
-  drawGunSprite(ctx, f.weapon, skin, 0.62);
-  const w = WEAPONS[f.weapon];
-  if (f.fireT > w.rate - 0.06){
-    ctx.fillStyle = 'rgba(255,214,102,.95)';
-    const tip = glen * 0.62;
-    ctx.beginPath(); ctx.moveTo(tip, 0); ctx.lineTo(tip + 12, -5); ctx.lineTo(tip + 12, 5); ctx.closePath(); ctx.fill();
-  }
+  ctx.translate(sw * 1.1, 0);
+  ctx.drawImage(art.cv, -art.w * k / 2, -art.h * k / 2, art.w * k, art.h * k);
   ctx.restore();
 
-  // head + helmet
-  ctx.fillStyle = tone;
-  ctx.beginPath(); ctx.arc(R*0.12, 0, R*0.62, 0, 6.284); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = teamDark;
-  ctx.beginPath(); ctx.arc(R*0.02, 0, R*0.58, Math.PI*0.55, Math.PI*1.45); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.18)';
-  ctx.beginPath(); ctx.arc(R*0.02, -R*0.2, R*0.2, 0, 6.284); ctx.fill();
+  // hit flash
+  if (f.hitT > 0){
+    ctx.globalAlpha = Math.min(0.6, f.hitT * 2.2);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.15, 0, 6.284); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // held weapon + muzzle flash
+  ctx.save();
+  ctx.translate(R * 0.62, 0);
+  drawGunSprite(ctx, f.weapon, skin, 0.72);
+  if (f.fireT > w.rate - 0.06){
+    const tip = glen * 0.72;
+    ctx.fillStyle = 'rgba(255,226,120,.95)';
+    ctx.beginPath(); ctx.moveTo(tip, 0); ctx.lineTo(tip + 16, -6.5); ctx.lineTo(tip + 11, 0); ctx.lineTo(tip + 16, 6.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.beginPath(); ctx.arc(tip + 3, 0, 3.4, 0, 6.284); ctx.fill();
+  }
+  ctx.restore();
 
   // reload ring
   if (f.reloading){
