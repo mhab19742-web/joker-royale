@@ -56,7 +56,7 @@ const RECHARGE_CODES = {
   'BOOST75': 75,
   'WELCOME50': 50
 };
-const PAY_NUMBER = '01119942427';
+const PAY_NUMBER = '01113600048';
 
 /* ---------- helpers ---------- */
 const clamp = (v,a,b) => v < a ? a : (v > b ? b : v);
