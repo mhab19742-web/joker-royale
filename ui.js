@@ -60,7 +60,6 @@ const UI = {
     if (name) $(name).classList.remove('hide');
     this.current = name;
     if (name === 'menu') this.renderMenu();
-    if (name === 'store') this.openStore();
     this.refreshCoins();
   },
 
