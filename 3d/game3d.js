@@ -968,6 +968,9 @@
     tracer(muzzlePos(), end, 0xfff2a0);
     if (best) {
       best.hp -= 34;
+      best.hurtT = 1.5;
+      best.strafe = Math.random() < 0.5 ? 1 : -1;
+      best.strafeT = 1.5;
       hitT = 0.12;
       SFX.hit();
       if (best.hp <= 0) killBot(best);
@@ -1025,6 +1028,7 @@
     for (var i = 0; i < bots.length; i++) {
       var b = bots[i];
       if (!b.alive) continue;
+      if (b.strafeT == null) { b.strafeT = 1 + Math.random() * 1.5; b.strafe = Math.random() < 0.5 ? 1 : -1; b.hurtT = 0; }
       var d = Math.hypot(player.x - b.x, player.z - b.z);
       var los = hasLOS(b.x, b.z, player.x, player.z);
       var seen = d < 42 && los;
@@ -1036,19 +1040,32 @@
         while (dy > Math.PI) dy -= Math.PI * 2;
         while (dy < -Math.PI) dy += Math.PI * 2;
         b.yaw += dy * Math.min(1, dt * 6);
-        var move = d > 16 ? 1 : (d < 9 ? -0.6 : 0);
-        if (move !== 0) {
-          var nx = b.x + Math.sin(b.yaw) * b.speed * move * dt;
-          var nz = b.z + Math.cos(b.yaw) * b.speed * move * dt;
-          var p2 = collide(nx, nz, 0.45);
-          b.x = p2.x; b.z = p2.z;
-          b.walkT += dt * 7;
+        if (b.hurtT > 0) b.hurtT -= dt;
+        b.strafeT -= dt;
+        if (b.strafeT <= 0) {
+          b.strafe = Math.random() < 0.5 ? 1 : -1;
+          b.strafeT = 1.1 + Math.random() * 1.7;
         }
+        var move = d > 16 ? 1 : (d < 9 ? -0.6 : 0);
+        if (b.hurtT > 0) move = -1;                     /* back off when it gets hit */
+        var stepX = 0, stepZ = 0;
+        if (move !== 0) {
+          stepX += Math.sin(b.yaw) * b.speed * move * dt;
+          stepZ += Math.cos(b.yaw) * b.speed * move * dt;
+        }
+        /* keep moving sideways so they are not standing targets */
+        var sideA = b.yaw + Math.PI / 2 * b.strafe;
+        var strafeAmt = (d < 30 ? 0.9 : 0.5) * b.speed * dt;
+        stepX += Math.sin(sideA) * strafeAmt;
+        stepZ += Math.cos(sideA) * strafeAmt;
+        var p2 = collide(b.x + stepX, b.z + stepZ, 0.45);
+        b.x = p2.x; b.z = p2.z;
+        b.walkT += dt * 7;
         b.shootT -= dt;
         if (b.shootT <= 0 && los && d < 40) {
           b.shootT = 0.85 + Math.random() * 1.1;
           if (d < 34) SFX.enemyShot();
-          var hitChance = Math.max(0.18, 0.72 - d * 0.012);
+          var hitChance = Math.max(0.18, 0.72 - d * 0.012) * (b.hurtT > 0 ? 0.6 : 1);
           var from = new THREE.Vector3(b.x, 1.2, b.z);
           var to = new THREE.Vector3(player.x, 1.1, player.z);
           if (Math.random() < hitChance) {
