@@ -239,10 +239,10 @@ const UI = {
     const g = cv.getContext('2d');
     g.clearRect(0, 0, cv.width, cv.height);
     const skin = SKIN_BY_ID[skinId] || SKIN_BY_ID[key + '_std'];
-    const len = GUN_LEN[key] || 30;
-    const s = Math.min((cv.width - 14) / len, 1.5);
+    const sprite = Art.gun(key, skin && skin.id);
+    const s = Math.min((cv.width - 14) / sprite.w, (cv.height - 12) / sprite.h);
     g.save();
-    g.translate(7, cv.height / 2 + 4);
+    g.translate(7, cv.height / 2);
     drawGunSprite(g, key, skin, s);
     g.restore();
   },
@@ -255,10 +255,10 @@ const UI = {
     bg.addColorStop(0, 'rgba(47,107,255,.20)');
     bg.addColorStop(1, 'rgba(11,16,32,0)');
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    const len = GUN_LEN[skin.weapon] || 30;
-    const s = Math.min((w - 24) / len, (h - 26) / 22);
+    const sprite = Art.gun(skin.weapon, skin.id);
+    const s = Math.min((w - 18) / sprite.w, (h - 10) / sprite.h);
     g.save();
-    g.translate(12, h / 2 + 6);
+    g.translate(9, h / 2);
     drawGunSprite(g, skin.weapon, skin, s);
     g.restore();
   },
