@@ -5,6 +5,17 @@ const UI = {
   storeWeapon: 'pistol',
   toastT: 0,
 
+  drawMenuBg(){
+    const cv = document.getElementById('menuBg');
+    if (!cv || typeof Art === 'undefined') return;
+    const r = cv.parentElement.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const img = Art.menuScene(r.width, r.height);
+    cv.width = img.width; cv.height = img.height;
+    const g = cv.getContext('2d');
+    g.drawImage(img, 0, 0);
+  },
+
   bind(){
     const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
     const startGame = () => {
