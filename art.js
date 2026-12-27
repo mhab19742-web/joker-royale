@@ -274,6 +274,155 @@ const Art = {
   },
 
   /* screen edge light + vignette, drawn over the world */
+  /* menu backdrop: squad in a dropship doorway looking at a neon sunset, like the concept lobby */
+  menuScene(w, h){
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+    const g = cv.getContext('2d');
+    g.scale(dpr, dpr);
+
+    // ship interior shell
+    g.fillStyle = '#0a0d16'; g.fillRect(0, 0, w, h);
+
+    // doorway opening
+    const fx = w*0.035, fy = h*0.02, fw = w*0.93, fh = h*0.635;
+    g.save();
+    g.beginPath(); g.rect(fx, fy, fw, fh); g.clip();
+    const sky = g.createLinearGradient(0, fy, 0, fy + fh);
+    sky.addColorStop(0, '#3a1160');
+    sky.addColorStop(0.30, '#a5289a');
+    sky.addColorStop(0.62, '#ff5fa8');
+    sky.addColorStop(0.88, '#ffa978');
+    sky.addColorStop(1, '#ffd9a8');
+    g.fillStyle = sky; g.fillRect(fx, fy, fw, fh);
+    // sun + halo
+    const sunX = w*0.5, sunY = fy + fh*0.62, sunR = w*0.15;
+    const glow = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR*2.6);
+    glow.addColorStop(0, 'rgba(255,255,255,.95)');
+    glow.addColorStop(0.28, 'rgba(255,245,220,.6)');
+    glow.addColorStop(1, 'rgba(255,120,190,0)');
+    g.fillStyle = glow; g.fillRect(fx, fy, fw, fh);
+    g.fillStyle = '#fffaf2';
+    g.beginPath(); g.arc(sunX, sunY, sunR*0.52, 0, 6.284); g.fill();
+    // mountain ridges
+    const ridge = (baseY, amp, col, seed) => {
+      g.fillStyle = col;
+      g.beginPath(); g.moveTo(fx, fy + fh);
+      g.lineTo(fx, baseY + amp);
+      for (let x = 0; x <= fw; x += fw/16){
+        const y = baseY - Math.abs(Math.sin((x/fw)*5.4 + seed)) * amp;
+        g.lineTo(fx + x, y);
+      }
+      g.lineTo(fx + fw, fy + fh);
+      g.closePath(); g.fill();
+    };
+    ridge(fy + fh*0.80, fh*0.13, 'rgba(92,30,120,.9)', 0.7);
+    ridge(fy + fh*0.90, fh*0.09, 'rgba(48,14,74,.96)', 2.1);
+    // thin cloud bands
+    g.fillStyle = 'rgba(255,190,230,.16)';
+    for (let i=0;i<4;i++){
+      const y = fy + fh*(0.28 + i*0.11);
+      g.fillRect(fx, y, fw, Math.max(1.5, h*0.004));
+    }
+    g.restore();
+
+    // neon frame around the doorway
+    const framePath = () => {
+      g.beginPath();
+      g.moveTo(w*0.02, h*0.655);
+      g.lineTo(w*0.02, h*0.115);
+      g.lineTo(w*0.155, h*0.012);
+      g.lineTo(w*0.845, h*0.012);
+      g.lineTo(w*0.98, h*0.115);
+      g.lineTo(w*0.98, h*0.655);
+    };
+    g.lineJoin = 'round';
+    g.globalAlpha = 0.30; g.strokeStyle = '#a6ff2e'; g.lineWidth = 9; framePath(); g.stroke();
+    g.globalAlpha = 1; g.strokeStyle = '#a6ff2e'; g.lineWidth = 2.2; framePath(); g.stroke();
+    g.globalAlpha = 0.30; g.strokeStyle = '#7b3fe4'; g.lineWidth = 1.2;
+    g.strokeRect(fx + 3, fy + 3, fw - 6, fh - 6);
+    g.globalAlpha = 1;
+
+    // deck floor
+    const floorY = h*0.655;
+    const fg = g.createLinearGradient(0, floorY, 0, h);
+    fg.addColorStop(0, '#101a2c'); fg.addColorStop(1, '#070a12');
+    g.fillStyle = fg; g.fillRect(w*0.10, floorY, w*0.80, h - floorY);
+    g.strokeStyle = 'rgba(120,160,255,.12)'; g.lineWidth = 1;
+    for (let i=1;i<7;i++){
+      const y = floorY + (h - floorY) * (i/7);
+      g.beginPath(); g.moveTo(w*0.10, y); g.lineTo(w*0.90, y); g.stroke();
+    }
+    for (let i=0;i<=6;i++){
+      const x0 = w*0.10 + (w*0.80) * (i/6);
+      g.beginPath(); g.moveTo(x0, floorY); g.lineTo(w*0.5 + (x0 - w*0.5)*1.3, h); g.stroke();
+    }
+    g.fillStyle = 'rgba(255,214,102,.9)';
+    for (let i=0;i<4;i++){
+      const y = floorY + (h - floorY)*(0.14 + i*0.21);
+      g.fillRect(w*0.105, y, w*0.04, Math.max(2, h*0.005));
+      g.fillRect(w*0.855, y, w*0.04, Math.max(2, h*0.005));
+    }
+
+    // squad of four, seen from behind
+    const figure = (cx, baseY, sc, accent) => {
+      g.save();
+      g.translate(cx, baseY);
+      g.scale(sc, sc);
+      // soft rim glow behind the silhouette
+      const rg = g.createRadialGradient(0, -60, 4, 0, -60, 60);
+      rg.addColorStop(0, 'rgba(166,255,46,.10)');
+      rg.addColorStop(1, 'rgba(166,255,46,0)');
+      g.fillStyle = rg;
+      g.beginPath(); g.arc(0, -60, 60, 0, 6.284); g.fill();
+      // one merged silhouette: legs, torso, shoulders
+      g.fillStyle = '#0b0f19';
+      g.beginPath();
+      g.moveTo(-14, 0); g.lineTo(-12, -44); g.lineTo(-17, -62);
+      g.quadraticCurveTo(-18, -74, -8, -76);
+      g.lineTo(8, -76);
+      g.quadraticCurveTo(18, -74, 17, -62);
+      g.lineTo(12, -44); g.lineTo(14, 0);
+      g.lineTo(3, 0); g.lineTo(1, -40); g.lineTo(-1, -40); g.lineTo(-3, 0);
+      g.closePath(); g.fill();
+      // boots
+      g.fillStyle = '#161d2b';
+      g.fillRect(-15, -4, 12, 4); g.fillRect(3, -4, 12, 4);
+      // backpack + strap accent
+      g.fillStyle = '#131a28';
+      g.beginPath();
+      g.roundRect ? g.roundRect(-9, -70, 18, 24, 3) : g.rect(-9, -70, 18, 24);
+      g.fill();
+      g.fillStyle = accent;
+      g.fillRect(-9, -64, 18, 2.6);
+      // head
+      g.fillStyle = '#161d2b';
+      g.beginPath(); g.arc(0, -80, 10.5, 0, 6.284); g.fill();
+      g.fillStyle = '#1f2839';
+      g.beginPath(); g.arc(-1.5, -82, 7.5, 0, 6.284); g.fill();
+      // acid-green rim light along the left edge
+      g.strokeStyle = 'rgba(166,255,46,.6)'; g.lineWidth = 1.8;
+      g.beginPath(); g.moveTo(-17, -62); g.lineTo(-12, -44); g.stroke();
+      g.beginPath(); g.arc(0, -80, 10.5, Math.PI*0.78, Math.PI*1.5); g.stroke();
+      g.restore();
+    };
+    const baseY = h*0.90;
+    const sc = h/560;
+    figure(w*0.28, baseY, sc*1.05, 'rgba(166,255,46,.85)');
+    figure(w*0.40, baseY + h*0.016, sc*1.16, 'rgba(120,170,255,.75)');
+    figure(w*0.60, baseY + h*0.012, sc*1.20, 'rgba(166,255,46,.85)');
+    figure(w*0.72, baseY, sc*1.00, 'rgba(255,120,190,.7)');
+
+    // vignette keeps the buttons readable
+    const vg = g.createRadialGradient(w*0.5, h*0.42, w*0.12, w*0.5, h*0.5, h*0.80);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.55, 'rgba(4,7,14,.35)');
+    vg.addColorStop(1, 'rgba(4,7,14,.82)');
+    g.fillStyle = vg; g.fillRect(0, 0, w, h);
+    return cv;
+  },
+
   makeVignette(w, h){
     const cv = document.createElement('canvas');
     cv.width = w; cv.height = h;
