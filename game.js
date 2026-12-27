@@ -88,14 +88,28 @@ const Game = {
   },
 
   spawnLoot(){
-    const kinds = [];
-    for (let i = 0; i < 26; i++) kinds.push({ type:'weapon', weapon: pick(['smg','smg','shotgun','shotgun','sniper','pistol']) });
-    for (let i = 0; i < 26; i++) kinds.push({ type:'ammo', amount: rndInt(20, 40) });
-    for (let i = 0; i < 14; i++) kinds.push({ type:'armor', amount: 50 });
-    for (let i = 0; i < 12; i++) kinds.push({ type:'med', amount: 40 });
-    for (const k of kinds){
+    const inRoom = (x, y) => (GameMap.rooms || []).some(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
+    const mid = GameMap.W / 2;
+    // weapons: close range inside buildings, long range out in the open / far corners
+    for (let i = 0; i < 40; i++){
       const pos = GameMap.randomFree(Math.random, 16, 90);
-      this.loot.push(Object.assign({ x: pos.x, y: pos.y, r: 13 }, k));
+      let key;
+      if (inRoom(pos.x, pos.y)) key = pick(['shotgun','shotgun','pistol','pistolAuto','smg','ar']);
+      else if (dist(pos.x, pos.y, mid, mid) > GameMap.W * 0.31) key = pick(['sniper','dmr','dmr','ar','sniper']);
+      else key = pick(['ar','smg','lmg','dmr','pistolAuto','ar']);
+      this.loot.push({ x: pos.x, y: pos.y, r: 13, type:'weapon', weapon: key });
+    }
+    for (let i = 0; i < 30; i++){
+      const pos = GameMap.randomFree(Math.random, 16, 90);
+      this.loot.push({ x: pos.x, y: pos.y, r: 13, type:'ammo', amount: rndInt(20, 44) });
+    }
+    for (let i = 0; i < 16; i++){
+      const pos = GameMap.randomFree(Math.random, 16, 90);
+      this.loot.push({ x: pos.x, y: pos.y, r: 13, type:'armor', amount: 50 });
+    }
+    for (let i = 0; i < 14; i++){
+      const pos = GameMap.randomFree(Math.random, 16, 90);
+      this.loot.push({ x: pos.x, y: pos.y, r: 13, type:'med', amount: 40 });
     }
   },
 
