@@ -727,15 +727,15 @@
   scene.add(player.obj);
 
   /* a parked buggy, so the world is not empty */
-  function buildBuggy(x, z, rotY) {
+  function buildBuggy(x, z, rotY, bodyCol, cabinCol) {
     var g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
     scene.add(g);
-    var bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 3.1), M.buggy);
+    var bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 3.1), mat(bodyCol || 0x6a2ea8));
     bodyMesh.position.y = 0.75;
     g.add(bodyMesh);
-    var cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 1.3), M.buggyDark);
+    var cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 1.3), mat(cabinCol || 0x3d1568));
     cabin.position.set(0, 1.28, -0.15);
     g.add(cabin);
     var bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 0.16), M.glow);
@@ -750,10 +750,20 @@
     addCollider(x, z, 2.0, 3.4);
     return g;
   }
-  var buggy = { obj: null, x: 7, z: 12, yaw: 0.4, speed: 0, driving: false, wheels: [], col: null };
-  buggy.obj = buildBuggy(7, 12, 0.4);
-  buggy.obj.traverse(function (o) { if (o.isMesh && o.geometry.type === 'CylinderGeometry') buggy.wheels.push(o); });
-  buggy.col = colliders[colliders.length - 1];
+  var vehicles = [];
+  [[7, 12, 0.4, 0x6a2ea8, 0x3d1568], [-31, 21, 1.3, 0x1f7a6a, 0x0f3f36], [41, -27, -0.9, 0x8c2b2b, 0x4a1414]]
+    .forEach(function (v) {
+      /* nudge the spot until it is clear of trees, rocks and walls */
+      var sx = v[0], sz = v[1], guard = 0;
+      while (blockedAt(sx, sz, 2.4) && guard++ < 40) { sx += 3; sz += 3; }
+      var o = { obj: buildBuggy(sx, sz, v[2], v[3], v[4]), x: sx, z: sz, yaw: v[2],
+                speed: 0, driving: false, wheels: [], col: null };
+      o.obj.traverse(function (m) { if (m.isMesh && m.geometry.type === 'CylinderGeometry') o.wheels.push(m); });
+      o.col = colliders[colliders.length - 1];
+      vehicles.push(o);
+    });
+  var buggy = vehicles[0];
+  var nearV = null;
 
   /* ---------------- camera + input ---------------- */
   var camYaw = 0, camPitch = 0.18, camDist = CFG.camDist, inspecting = false;
@@ -1135,7 +1145,14 @@
   }
 
   function nearBuggy() {
-    return Math.hypot(player.x - buggy.x, player.z - buggy.z) < 3.6;
+    var best = null, bd = 3.6;
+    for (var i = 0; i < vehicles.length; i++) {
+      var v = vehicles[i];
+      var d = Math.hypot(player.x - v.x, player.z - v.z);
+      if (d < bd) { bd = d; best = v; }
+    }
+    nearV = best;
+    return !!best;
   }
   function toggleVehicle() {
     if (buggy.driving) {
@@ -1146,7 +1163,8 @@
       player.z = buggy.z - Math.sin(buggy.yaw) * 2.3;
       if (buggy.col && colliders.indexOf(buggy.col) === -1) colliders.push(buggy.col);
       el.enter.textContent = 'اركب';
-    } else if (nearBuggy()) {
+    } else if (nearBuggy() && nearV) {
+      buggy = nearV;
       buggy.driving = true;
       if (buggy.col) {
         var idx = colliders.indexOf(buggy.col);
@@ -1379,6 +1397,7 @@
     vehicle: function () { return { driving: buggy.driving, x: buggy.x, z: buggy.z, speed: buggy.speed, yaw: buggy.yaw }; },
     toggleVehicle: function () { toggleVehicle(); },
     warpBuggy: function (x, z) { buggy.x = x; buggy.z = z; buggy.obj.position.set(x, 0, z); },
+    vehicles: function () { return vehicles.map(function (v) { return { x: v.x, z: v.z, driving: v.driving }; }); },
     reload: function () { startReload(); },
     hurt: function (n) { hurtPlayer(n); },
     killAll: function () { bots.forEach(function (b) { if (b.alive) killBot(b); }); },
