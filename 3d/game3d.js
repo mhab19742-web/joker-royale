@@ -250,6 +250,65 @@
     buildTrees();
   }
 
+  /* ---------------- sound: generated with WebAudio, no audio files ---------------- */
+  var AC = null, MASTER = null, muted = false;
+
+  function audioInit() {
+    if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      AC = new Ctx();
+      MASTER = AC.createGain();
+      MASTER.gain.value = 0.28;
+      MASTER.connect(AC.destination);
+    } catch (e) { AC = null; }
+  }
+
+  function now() { return AC ? AC.currentTime : 0; }
+
+  function tone(freq, dur, type, gain, slideTo) {
+    if (!AC || muted) return;
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, now());
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now() + dur);
+    g.gain.setValueAtTime(0.0001, now());
+    g.gain.exponentialRampToValueAtTime(gain || 0.3, now() + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now() + dur);
+    o.connect(g); g.connect(MASTER);
+    o.start(); o.stop(now() + dur + 0.02);
+  }
+
+  function noiseBurst(dur, gain, cut) {
+    if (!AC || muted) return;
+    var len = Math.max(1, Math.floor(AC.sampleRate * dur));
+    var buf = AC.createBuffer(1, len, AC.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = AC.createBufferSource();
+    src.buffer = buf;
+    var f = AC.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = cut || 2200;
+    var g = AC.createGain();
+    g.gain.value = gain || 0.5;
+    src.connect(f); f.connect(g); g.connect(MASTER);
+    src.start();
+  }
+
+  var SFX = {
+    shot: function () { noiseBurst(0.09, 0.5, 2600); tone(150, 0.1, 'square', 0.22, 55); },
+    enemyShot: function () { noiseBurst(0.07, 0.16, 1200); },
+    hit: function () { tone(1180, 0.06, 'square', 0.16); },
+    kill: function () { tone(660, 0.09, 'triangle', 0.25); setTimeout(function () { tone(990, 0.14, 'triangle', 0.22); }, 90); },
+    reload: function () { noiseBurst(0.05, 0.28, 900); setTimeout(function () { noiseBurst(0.05, 0.22, 700); }, 620); },
+    hurt: function () { tone(190, 0.18, 'sawtooth', 0.2, 70); },
+    pickup: function () { tone(520, 0.07, 'sine', 0.22); setTimeout(function () { tone(780, 0.1, 'sine', 0.2); }, 70); },
+    zone: function () { tone(420, 0.16, 'sine', 0.24); setTimeout(function () { tone(320, 0.22, 'sine', 0.22); }, 190); },
+    win: function () { [523, 659, 784, 1046].forEach(function (f, i) { setTimeout(function () { tone(f, 0.22, 'triangle', 0.24); }, i * 130); }); },
+    lose: function () { [440, 350, 260].forEach(function (f, i) { setTimeout(function () { tone(f, 0.28, 'sawtooth', 0.2); }, i * 150); }); }
+  };
+
   /* ---------------- shrinking zone ---------------- */
   var zone = { r: 62, target: 62, phase: 0, t: 0, t0: 0, mesh: null, tick: 0 };
 
@@ -281,6 +340,7 @@
     if (zone.t > 20 && zone.phase < 6) {
       zone.phase++; zone.t = 0;
       zone.target = Math.max(13, zone.r * 0.72);
+      SFX.zone();
       el.kill.textContent = 'المنطقة بتصغر · Zone shrinking';
       el.kill.style.opacity = '1'; killFeedT = 2.2;
     }
@@ -342,6 +402,7 @@
       else { armor = Math.min(100, armor + 40); }
       scene.remove(l.obj);
       loots.splice(i, 1);
+      SFX.pickup();
       el.kill.textContent = 'لقطت ' + def.label;
       el.kill.style.opacity = '1'; killFeedT = 1.4;
     }
@@ -712,6 +773,7 @@
     muzzle.position.copy(m);
     muzzle.visible = true;
     muzzleT = 0.09;
+    SFX.shot();
   }
 
   /* the shot goes where the camera points: ray vs. bot capsules, walls block it */
@@ -746,6 +808,7 @@
     if (best) {
       best.hp -= 34;
       hitT = 0.12;
+      SFX.hit();
       if (best.hp <= 0) killBot(best);
     }
   }
@@ -754,6 +817,7 @@
     b.alive = false;
     scene.remove(b.obj);
     if (!silent) {
+      SFX.kill();
       kills++; coins += 35;
       el.kill.textContent = 'قتلت ' + b.name + ' · +35 JC';
       el.kill.style.opacity = '1'; killFeedT = 1.6;
@@ -764,6 +828,7 @@
   function startReload() {
     if (reloading || ammo.reserve <= 0 || ammo.mag >= ammo.size) return;
     reloading = true; reloadT = 1.5;
+    SFX.reload();
   }
 
   function hurtPlayer(n) {
@@ -773,6 +838,7 @@
       armor -= soak; n -= soak;
     }
     hp -= n;
+    SFX.hurt();
     el.hit.style.opacity = '0.9';
     setTimeout(function () { el.hit.style.opacity = '0'; }, 120);
     if (hp <= 0) { hp = 0; endMatch(false); }
@@ -788,6 +854,7 @@
     document.getElementById('resCoins').textContent = '+' + (win ? 250 + kills * 35 : kills * 35);
     document.getElementById('resOf').textContent = (bots.length + 1);
     box.style.display = 'flex';
+    if (win) SFX.win(); else SFX.lose();
   }
 
   function updateBots(dt) {
@@ -816,6 +883,7 @@
         b.shootT -= dt;
         if (b.shootT <= 0 && los && d < 40) {
           b.shootT = 0.85 + Math.random() * 1.1;
+          if (d < 34) SFX.enemyShot();
           var hitChance = Math.max(0.18, 0.72 - d * 0.012);
           var from = new THREE.Vector3(b.x, 1.2, b.z);
           var to = new THREE.Vector3(player.x, 1.1, player.z);
@@ -1065,6 +1133,7 @@
   window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
 
   document.getElementById('go').addEventListener('click', function () {
+    audioInit();
     document.getElementById('start').style.display = 'none';
     if (!running) { running = true; clock.start(); frame(); }
   });
@@ -1091,6 +1160,7 @@
     auto: function (on) { firing = !!on; },
     inspect: function (on) { inspecting = !!on; },
     zone: function () { return { r: zone.r, target: zone.target, phase: zone.phase }; },
+    audio: function () { return { ready: !!AC, state: AC ? AC.state : 'none', muted: muted }; },
     loot: function () { return loots.map(function (l) { return { x: l.x, z: l.z, type: l.type }; }); },
     vehicle: function () { return { driving: buggy.driving, x: buggy.x, z: buggy.z, speed: buggy.speed, yaw: buggy.yaw }; },
     toggleVehicle: function () { toggleVehicle(); },
