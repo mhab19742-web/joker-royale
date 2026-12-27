@@ -24,14 +24,14 @@ const Game = {
   },
 
   resize(){
-    const w = window.innerWidth, h = window.innerHeight;
+    // measure the canvas element itself so dvh/safe-area CSS is respected
+    const w = Math.max(240, this.canvas.clientWidth || window.innerWidth);
+    const h = Math.max(240, this.canvas.clientHeight || window.innerHeight);
     this.dpr = Math.min(window.devicePixelRatio || 1, CFG.maxDpr);
     this.cw = w; this.ch = h;
     this.canvas.width = Math.floor(w * this.dpr);
     this.canvas.height = Math.floor(h * this.dpr);
-    this.canvas.style.width = w + 'px';
-    this.canvas.style.height = h + 'px';
-    this.zoom = w / CFG.viewWidth;
+    this.zoom = Math.min(w / CFG.viewWidth, h / (CFG.viewMinH || CFG.viewWidth));
   },
 
   tick(ts){
