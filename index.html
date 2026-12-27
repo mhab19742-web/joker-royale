@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Joker Royale - لعبة باتل رويال سريعة في المتصفح">
+<title>Joker Royale</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hide">
+    <button id="btnPause" class="pbtn" type="button" aria-label="وقفة">II</button>
+    <div class="hud-top">
+      <div class="pill"><span>أحياء</span><b id="hudAlive">19</b></div>
+      <div class="pill zone"><span id="hudZoneLbl">المنطقة</span><b id="hudZone">--</b></div>
+      <div class="pill coin"><span>JC</span><b id="hudCoins">0</b></div>
+    </div>
+    <div class="hud-vitals">
+      <div class="bar hp"><i id="hpFill"></i><em id="hpText">100</em></div>
+      <div class="bar ar"><i id="arFill"></i><em id="arText">0</em></div>
+    </div>
+    <div class="hud-weapon">
+      <div id="wName">مسدس</div>
+      <div id="wAmmo"><b>12</b> / <span>36</span></div>
+    </div>
+    <div id="joyZone">
+      <div id="joyBase"><div id="joyKnob"></div></div>
+    </div>
+    <div class="hud-actions">
+      <button id="btnReload" class="rbtn" type="button">تلقيم</button>
+      <button id="btnFire" class="fbtn" type="button">ضرب</button>
+    </div>
+    <div id="toast"></div>
+    <div id="countdown" class="hide"></div>
+    <div id="zoneWarn" class="hide">برّه المنطقة الآمنة! ارجع بسرعة</div>
+    <div id="damageFx"></div>
+  </div>
+
+  <div id="menu" class="screen">
+    <div class="logo">
+      <div class="logo-top">JOKER</div>
+      <div class="logo-bot">ROYALE</div>
+    </div>
+    <div class="tag">باتل رويال 2D — آخر واحد واقف يكسب</div>
+    <div class="coinbar"><span class="c-ico">🪙</span><b id="menuCoins">0</b><span class="c-lbl">جوكر كوينز</span></div>
+    <button id="btnPlay" class="big red" type="button">ابدأ المباراة</button>
+    <div class="row">
+      <button id="btnStore" class="mid blue" type="button">المتجر</button>
+      <button id="btnRecharge" class="mid dark" type="button">اشحن JC</button>
+    </div>
+    <button id="btnHow" class="link" type="button">إزاي تلعب؟</button>
+    <div id="menuStats" class="stats"></div>
+    <div class="foot">بدون تسجيل دخول · يشتغل على الموبايل</div>
+  </div>
+
+  <div id="store" class="screen hide">
+    <div class="head">
+      <button id="btnStoreBack" class="back" type="button">رجوع</button>
+      <div class="head-t">المتجر</div>
+      <div class="coinbar small"><span class="c-ico">🪙</span><b id="storeCoins">0</b></div>
+    </div>
+    <div id="storeTabs" class="tabs"></div>
+    <div id="storeGrid" class="grid"></div>
+    <div class="note">السكنات شكل بس — مفيش أي ميزة بتخلي اللعب أسهل.</div>
+  </div>
+
+  <div id="recharge" class="screen hide">
+    <div class="head">
+      <button id="btnRechBack" class="back" type="button">رجوع</button>
+      <div class="head-t">اشحن JC</div>
+      <div class="coinbar small"><span class="c-ico">🪙</span><b id="rechCoins">0</b></div>
+    </div>
+    <div class="card">
+      <div class="card-t">كود الشحن</div>
+      <div class="card-s">دخل الكود اللي استلمته وارصيدك هيزيد فورًا.</div>
+      <div class="code-row">
+        <input id="codeInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="JOKER-XXXX">
+        <button id="btnRedeem" class="mid red" type="button">تفعيل</button>
+      </div>
+      <div id="redeemMsg" class="msg"></div>
+    </div>
+    <div class="card">
+      <div class="card-t">الشحن عن طريق فودافون كاش</div>
+      <div class="card-s">ابعت المبلغ على رقم فودافون كاش، وبعدها هتستلم كود الشحن وتدخله هنا.</div>
+      <div class="vcash">
+        <div class="vcash-num" id="vcashNum">01119942427</div>
+        <div class="vcash-sub">فودافون كاش</div>
+      </div>
+      <ul class="pack">
+        <li><b>50 JC</b><span>25 ج.م</span></li>
+        <li><b>120 JC</b><span>50 ج.م</span></li>
+        <li><b>300 JC</b><span>100 ج.م</span></li>
+        <li><b>700 JC</b><span>200 ج.م</span></li>
+      </ul>
+      <div class="note">مفيش دفع أونلاين في النسخة دي. الكود بيتفعل مرة واحدة على الجهاز.</div>
+    </div>
+  </div>
+
+  <div id="result" class="screen hide">
+    <div id="resTitle" class="res-title">انتهت المباراة</div>
+    <div id="resPlace" class="res-place">#1</div>
+    <div class="res-sub">من <span id="resOf">19</span> لاعب</div>
+    <div class="res-cards">
+      <div class="rc"><span>قتلات</span><b id="resKills">0</b></div>
+      <div class="rc"><span>مكسب JC</span><b id="resCoins">0</b></div>
+    </div>
+    <div id="resBreak" class="res-break"></div>
+    <button id="btnAgain" class="big red" type="button">العب تاني</button>
+    <div class="row">
+      <button id="btnResStore" class="mid blue" type="button">المتجر</button>
+      <button id="btnResHome" class="mid dark" type="button">الرئيسية</button>
+    </div>
+  </div>
+
+  <div id="pause" class="screen hide">
+    <div class="head">
+      <div class="head-w"></div>
+      <div class="head-t">وقفة</div>
+      <div class="head-w"></div>
+    </div>
+    <div class="card">
+      <div class="card-t">المباراة واقفة</div>
+      <div class="card-s">الوقت والمنطقة واقفين لحد ما تكمل.</div>
+    </div>
+    <button id="btnResume" class="big red" type="button">استكمال</button>
+    <button id="btnLeaveMatch" class="big dark" type="button">انسحاب للرئيسية</button>
+    <div class="note">لو انسحبت مش هتاخد كوينز المباراة دي.</div>
+  </div>
+
+  <div id="howto" class="screen hide">
+    <div class="head">
+      <button id="btnHowClose" class="back" type="button">رجوع</button>
+      <div class="head-t">إزاي تلعب</div>
+      <div class="head-w"></div>
+    </div>
+    <ul class="how">
+      <li><b>حركة</b> العصا اللي تحت شمال.</li>
+      <li><b>ضرب</b> الزرار الأحمر. الهدف بيتقفل عليه تلقائيًا لو قريب.</li>
+      <li><b>تلقيم</b> زرار التلقيم، وبيحصل تلقائي لو الخزنة فضيت.</li>
+      <li><b>الغنيمة</b> امشي على السلاح أو الدرع أو الذخيرة وهي تتاخد لوحدها.</li>
+      <li><b>المنطقة</b> الدايرة بتضيق كل شوية. برّاها بتخسر دم.</li>
+      <li><b>الفوز</b> تفضل آخر واحد حي.</li>
+    </ul>
+    <div class="note">اسحب من غير ما تسيب الزراير — التحكم بيشتغل باللمس المتعدد.</div>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="audio.js"></script>
+<script src="storage.js"></script>
+<script src="map.js"></script>
+<script src="entities.js"></script>
+<script src="game.js"></script>
+<script src="input.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
