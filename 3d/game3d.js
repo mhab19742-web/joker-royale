@@ -1,0 +1,566 @@
+/* Joker Royale 3D — first walkable slice: ground, buildings with doorways,
+   third-person camera, joystick movement. Original art, no borrowed assets. */
+(function () {
+  'use strict';
+
+  var CFG = {
+    ground: 260,
+    walk: 5.2,
+    run: 7.4,
+    camDist: 4.4,
+    camHeight: 2.15,
+    camLook: 1.35
+  };
+
+  var canvas = document.getElementById('c');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.shadowMap.enabled = false;
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9fc4e8);
+  scene.fog = new THREE.Fog(0x9fc4e8, 60, 190);
+
+  var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 500);
+
+  /* lights */
+  var hemi = new THREE.HemisphereLight(0xdfefff, 0x4a6b3a, 1.05);
+  scene.add(hemi);
+  var sun = new THREE.DirectionalLight(0xfff2d8, 1.15);
+  sun.position.set(40, 70, 25);
+  scene.add(sun);
+  var fill = new THREE.DirectionalLight(0x9fc0ff, 0.35);
+  fill.position.set(-30, 25, -40);
+  scene.add(fill);
+
+  /* ---------------- materials ---------------- */
+  function mat(color, opts) {
+    var m = new THREE.MeshLambertMaterial({ color: color });
+    if (opts && opts.emissive) m.emissive = new THREE.Color(opts.emissive);
+    if (opts && opts.transparent) { m.transparent = true; m.opacity = opts.opacity || 0.6; }
+    return m;
+  }
+  var M = {
+    grass: mat(0x5d8a46),
+    grassDark: mat(0x4e7a3b),
+    road: mat(0x3b3f47),
+    line: mat(0xe8e2c8),
+    wallA: mat(0xb9a98d),
+    wallB: mat(0x9c8a70),
+    wallC: mat(0x8fa2b4),
+    roof: mat(0x6b5540),
+    floor: mat(0x7d6f5c),
+    door: mat(0x4a3b2c),
+    trunk: mat(0x5b432c),
+    leaf: mat(0x2f6b34),
+    leaf2: mat(0x3b8240),
+    rock: mat(0x7a7f86),
+    crate: mat(0x8a6a3f),
+    buggy: mat(0x6a2ea8),
+    buggyDark: mat(0x3d1568),
+    tyre: mat(0x1a1a1e),
+    glow: mat(0x2fd68a, { emissive: 0x1e8f5c })
+  };
+
+  function box(w, h, d, m, x, y, z, rotY) {
+    var g = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    g.position.set(x, y, z);
+    if (rotY) g.rotation.y = rotY;
+    scene.add(g);
+    return g;
+  }
+
+  /* ---------------- world ---------------- */
+  var colliders = [];   // {x,z,hw,hd} axis aligned walls, in world units
+
+  function addCollider(x, z, w, d) {
+    colliders.push({ x: x, z: z, hw: w / 2, hd: d / 2 });
+  }
+
+  function buildGround() {
+    var g = new THREE.Mesh(new THREE.PlaneGeometry(CFG.ground, CFG.ground, 1, 1), M.grass);
+    g.rotation.x = -Math.PI / 2;
+    scene.add(g);
+
+    /* roads: one north-south, one east-west */
+    var road1 = new THREE.Mesh(new THREE.PlaneGeometry(14, CFG.ground), M.road);
+    road1.rotation.x = -Math.PI / 2;
+    road1.position.y = 0.02;
+    scene.add(road1);
+    var road2 = new THREE.Mesh(new THREE.PlaneGeometry(CFG.ground, 14), M.road);
+    road2.rotation.x = -Math.PI / 2;
+    road2.position.y = 0.021;
+    scene.add(road2);
+
+    /* dashed centre lines */
+    for (var i = -12; i <= 12; i++) {
+      box(0.5, 0.02, 3.4, M.line, 0, 0.04, i * 10);
+      box(3.4, 0.02, 0.5, M.line, i * 10, 0.041, 0);
+    }
+  }
+
+  /* a building: 4 walls, one with a doorway gap, no roof so the camera can see in */
+  function buildHouse(x, z, w, d, h, wallMat, rotY) {
+    rotY = rotY || 0;
+    var wallT = 0.45;
+    var group = new THREE.Group();
+    group.position.set(x, 0, z);
+    group.rotation.y = rotY;
+    scene.add(group);
+
+    function part(pw, ph, pd, px, py, pz, m) {
+      var b = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), m || wallMat);
+      b.position.set(px, py, pz);
+      group.add(b);
+      return b;
+    }
+
+    var doorW = 2.6;
+    /* north and south walls */
+    part(w, h, wallT, 0, h / 2, -d / 2);
+    part(w, h, wallT, 0, h / 2, d / 2);
+    /* west wall solid, east wall with a doorway */
+    part(wallT, h, d, -w / 2, h / 2, 0);
+    part(wallT, h, (d - doorW) / 2, w / 2, h / 2, -(doorW + (d - doorW) / 2) / 2);
+    part(wallT, h, (d - doorW) / 2, w / 2, h / 2, (doorW + (d - doorW) / 2) / 2);
+    /* lintel over the door */
+    part(wallT, 0.7, doorW, w / 2, h - 0.35, 0);
+    /* floor slab */
+    var fl = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.12, d - 0.2), M.floor);
+    fl.position.set(0, 0.06, 0);
+    group.add(fl);
+    /* door frame accent */
+    part(0.12, h - 0.7, 0.18, w / 2 - 0.24, (h - 0.7) / 2, -doorW / 2, M.door);
+    part(0.12, h - 0.7, 0.18, w / 2 - 0.24, (h - 0.7) / 2, doorW / 2, M.door);
+
+    /* register colliders in world space (rotY is 0 or PI/2 here) */
+    var cos = Math.cos(rotY), sin = Math.sin(rotY);
+    function col(px, pz, pw, pd) {
+      var wx = x + px * cos - pz * sin;
+      var wz = z + px * sin + pz * cos;
+      var rw = (Math.abs(cos) > 0.7) ? pw : pd;
+      var rd = (Math.abs(cos) > 0.7) ? pd : pw;
+      addCollider(wx, wz, rw, rd);
+    }
+    col(0, -d / 2, w, wallT);
+    col(0, d / 2, w, wallT);
+    col(-w / 2, 0, wallT, d);
+    col(w / 2, -(doorW + (d - doorW) / 2) / 2, wallT, (d - doorW) / 2);
+    col(w / 2, (doorW + (d - doorW) / 2) / 2, wallT, (d - doorW) / 2);
+    return group;
+  }
+
+  function buildTrees() {
+    var i, t, trunk, crown;
+    for (i = 0; i < 46; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var r = 22 + Math.random() * 92;
+      var x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.abs(x) < 9 || Math.abs(z) < 9) continue;   // keep the roads clear
+      t = 2.4 + Math.random() * 2.6;
+      trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, t, 6), M.trunk);
+      trunk.position.set(x, t / 2, z);
+      scene.add(trunk);
+      crown = new THREE.Mesh(new THREE.ConeGeometry(1.5 + Math.random() * 0.7, 3.6 + Math.random() * 2, 7),
+        Math.random() > 0.5 ? M.leaf : M.leaf2);
+      crown.position.set(x, t + 1.5, z);
+      scene.add(crown);
+      addCollider(x, z, 0.7, 0.7);
+    }
+    /* a few rocks */
+    for (i = 0; i < 14; i++) {
+      var ra = Math.random() * Math.PI * 2, rr = 18 + Math.random() * 80;
+      var rx = Math.cos(ra) * rr, rz = Math.sin(ra) * rr;
+      if (Math.abs(rx) < 10 || Math.abs(rz) < 10) continue;
+      var rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 + Math.random() * 0.8, 0), M.rock);
+      rk.position.set(rx, 0.4, rz);
+      rk.rotation.set(Math.random(), Math.random(), Math.random());
+      scene.add(rk);
+    }
+  }
+
+  function buildWorld() {
+    buildGround();
+    /* the block around the crossing: four buildings with doorways facing the road */
+    buildHouse(-22, -20, 18, 13, 3.6, M.wallA, 0);
+    buildHouse(23, -22, 14, 16, 4.2, M.wallC, 0);
+    buildHouse(-24, 21, 15, 12, 3.2, M.wallB, 0);
+    buildHouse(24, 22, 17, 14, 3.8, M.wallA, 0);
+    /* a couple further out */
+    buildHouse(-58, 6, 12, 20, 3.4, M.wallC, Math.PI / 2);
+    buildHouse(56, -8, 12, 18, 3.6, M.wallB, Math.PI / 2);
+
+    /* crates and a low wall for cover near the crossing */
+    box(1.6, 1.6, 1.6, M.crate, 8, 0.8, -9);
+    addCollider(8, -9, 1.6, 1.6);
+    box(1.6, 1.6, 1.6, M.crate, 9.7, 0.8, -9.2);
+    addCollider(9.7, -9.2, 1.6, 1.6);
+    box(6, 1.1, 0.5, M.wallB, -10, 0.55, 12);
+    addCollider(-10, 12, 6, 0.5);
+
+    buildTrees();
+  }
+
+  /* ---------------- character ---------------- */
+  var PAL = {
+    player: {
+      jacket: 0x33405f, jacketDark: 0x1c2436, trim: 0xa6ff2e, trouser: 0x1e232d,
+      boot: 0x6b4526, hair: 0x0c0f15, skin: 0xe8b48a, glove: 0x10141b
+    },
+    bot: {
+      jacket: 0x3a2e42, jacketDark: 0x20182a, trim: 0xff5c6a, trouser: 0x221c28,
+      boot: 0x2a2018, hair: 0x0e0b12, skin: 0xc98d5f, glove: 0x121016
+    }
+  };
+
+  function makeCharacter(pal) {
+    var root = new THREE.Group();
+    var body = new THREE.Group();       // everything that leans/animates
+    root.add(body);
+
+    function bx(w, h, d, m, x, y, z) {
+      var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(m));
+      mesh.position.set(x, y, z);
+      body.add(mesh);
+      return mesh;
+    }
+
+    /* legs (each in its own pivot so they can swing) */
+    function leg(side) {
+      var pivot = new THREE.Group();
+      pivot.position.set(0.12 * side, 0.82, 0);
+      body.add(pivot);
+      var thigh = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.5, 0.19), mat(pal.trouser));
+      thigh.position.set(0, -0.25, 0);
+      pivot.add(thigh);
+      var knee = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.14, 0.21), mat(0x2b3341));
+      knee.position.set(0, -0.52, 0.01);
+      pivot.add(knee);
+      var shin = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.36, 0.17), mat(pal.trouser));
+      shin.position.set(0, -0.72, 0);
+      pivot.add(shin);
+      var boot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.3), mat(pal.boot));
+      boot.position.set(0, -0.9, 0.05);
+      pivot.add(boot);
+      return pivot;
+    }
+    var legL = leg(1), legR = leg(-1);
+
+    /* torso: quilted jacket with green piping and the spade badge */
+    var torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.6, 0.28), mat(pal.jacket));
+    torso.position.set(0, 1.15, 0);
+    body.add(torso);
+    var collar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.3), mat(pal.trim));
+    collar.position.set(0, 1.44, 0);
+    body.add(collar);
+    var beltLine = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.05, 0.29), mat(pal.trim));
+    beltLine.position.set(0, 0.87, 0);
+    body.add(beltLine);
+    var badge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.03), mat(pal.trim));
+    badge.position.set(0.1, 1.24, 0.15);
+    body.add(badge);
+    var strap = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.3), mat(pal.jacketDark));
+    strap.position.set(-0.12, 1.15, 0);
+    body.add(strap);
+
+    /* arms */
+    function arm(side) {
+      var pivot = new THREE.Group();
+      pivot.position.set(0.3 * side, 1.38, 0);
+      body.add(pivot);
+      var upper = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.15), mat(pal.jacketDark));
+      upper.position.set(0, -0.2, 0);
+      pivot.add(upper);
+      var glove = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.16, 0.16), mat(pal.glove));
+      glove.position.set(0, -0.48, 0.02);
+      pivot.add(glove);
+      return pivot;
+    }
+    var armL = arm(1), armR = arm(-1);
+
+    /* head: black bob, face, acid-green spade mask */
+    var head = new THREE.Group();
+    head.position.set(0, 1.62, 0);
+    body.add(head);
+    var hair = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.32), mat(pal.hair));
+    hair.position.set(0, 0.02, -0.02);
+    head.add(hair);
+    var bobL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.1), mat(pal.hair));
+    bobL.position.set(0.17, -0.08, 0.06);
+    head.add(bobL);
+    var bobR = bobL.clone();
+    bobR.position.x = -0.17;
+    head.add(bobR);
+    var face = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.08), mat(pal.skin));
+    face.position.set(0, -0.02, 0.16);
+    head.add(face);
+    var mask = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.12, 0.05), mat(pal.trim));
+    mask.position.set(0, -0.08, 0.2);
+    head.add(mask);
+    var eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.03), mat(0x12161d));
+    eyeL.position.set(0.06, 0.04, 0.21);
+    head.add(eyeL);
+    var eyeR = eyeL.clone();
+    eyeR.position.x = -0.06;
+    head.add(eyeR);
+
+    /* pistol in the right hand */
+    var gun = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.34), mat(0x14181f));
+    gun.position.set(-0.3, 1.12, 0.34);
+    body.add(gun);
+
+    /* blob shadow */
+    var sh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16), mat(0x000000, { transparent: true, opacity: 0.28 }));
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = 0.02;
+    root.add(sh);
+
+    root.userData = { legL: legL, legR: legR, armL: armL, armR: armR, body: body, gun: gun, head: head };
+    return root;
+  }
+
+  /* ---------------- player state ---------------- */
+  var player = {
+    obj: makeCharacter(PAL.player),
+    x: 0, z: 6, yaw: 0, speed: 0, walkT: 0
+  };
+  scene.add(player.obj);
+
+  /* a parked buggy, so the world is not empty */
+  function buildBuggy(x, z, rotY) {
+    var g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rotY;
+    scene.add(g);
+    var bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 3.1), M.buggy);
+    bodyMesh.position.y = 0.75;
+    g.add(bodyMesh);
+    var cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 1.3), M.buggyDark);
+    cabin.position.set(0, 1.28, -0.15);
+    g.add(cabin);
+    var bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 0.16), M.glow);
+    bar.position.set(0, 1.5, 0.45);
+    g.add(bar);
+    [[0.95, 1.05], [-0.95, 1.05], [0.95, -1.05], [-0.95, -1.05]].forEach(function (p) {
+      var w = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.34, 14), M.tyre);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(p[0], 0.46, p[1]);
+      g.add(w);
+    });
+    addCollider(x, z, 2.0, 3.4);
+    return g;
+  }
+  buildBuggy(7, 12, 0.4);
+
+  /* ---------------- camera + input ---------------- */
+  var camYaw = 0, camPitch = 0.18, camDist = CFG.camDist;
+  var keys = {};
+  var joy = { active: false, x: 0, y: 0 };
+  var look = { active: false, id: -1, x: 0, y: 0 };
+
+  window.addEventListener('keydown', function (e) { keys[e.code] = true; });
+  window.addEventListener('keyup', function (e) { keys[e.code] = false; });
+
+  var joyEl = document.getElementById('joy');
+  var knobEl = document.getElementById('knob');
+  var joyRect = null;
+  function joyStart(e) {
+    joy.active = true;
+    joyRect = joyEl.getBoundingClientRect();
+    joyMove(e);
+  }
+  function joyMove(e) {
+    if (!joy.active || !joyRect) return;
+    var t = e.touches ? e.touches[0] : e;
+    var cx = joyRect.left + joyRect.width / 2, cy = joyRect.top + joyRect.height / 2;
+    var dx = t.clientX - cx, dy = t.clientY - cy;
+    var r = joyRect.width / 2, len = Math.hypot(dx, dy) || 1;
+    var k = Math.min(len, r) / r;
+    joy.x = (dx / len) * k;
+    joy.y = (dy / len) * k;
+    knobEl.style.transform = 'translate(' + (joy.x * r * 0.6) + 'px,' + (joy.y * r * 0.6) + 'px)';
+  }
+  function joyEnd() {
+    joy.active = false; joy.x = 0; joy.y = 0;
+    knobEl.style.transform = 'translate(0,0)';
+  }
+  joyEl.addEventListener('touchstart', function (e) { e.preventDefault(); joyStart(e); }, { passive: false });
+  joyEl.addEventListener('touchmove', function (e) { e.preventDefault(); joyMove(e); }, { passive: false });
+  joyEl.addEventListener('touchend', function (e) { e.preventDefault(); joyEnd(); }, { passive: false });
+  joyEl.addEventListener('mousedown', function (e) { e.preventDefault(); joyStart(e); });
+  window.addEventListener('mousemove', function (e) { if (joy.active) joyMove(e); });
+  window.addEventListener('mouseup', function () { if (joy.active) joyEnd(); });
+
+  /* drag anywhere on the canvas to look around */
+  canvas.addEventListener('touchstart', function (e) {
+    var t = e.changedTouches[0];
+    look.active = true; look.id = t.identifier; look.x = t.clientX; look.y = t.clientY;
+  }, { passive: true });
+  canvas.addEventListener('touchmove', function (e) {
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      var t = e.changedTouches[i];
+      if (t.identifier !== look.id) continue;
+      camYaw -= (t.clientX - look.x) * 0.006;
+      camPitch = Math.max(-0.15, Math.min(0.7, camPitch + (t.clientY - look.y) * 0.004));
+      look.x = t.clientX; look.y = t.clientY;
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchend', function () { look.active = false; look.id = -1; }, { passive: true });
+  canvas.addEventListener('mousedown', function (e) { look.active = true; look.x = e.clientX; look.y = e.clientY; });
+  window.addEventListener('mousemove', function (e) {
+    if (!look.active || joy.active) return;
+    camYaw -= (e.clientX - look.x) * 0.006;
+    camPitch = Math.max(-0.15, Math.min(0.7, camPitch + (e.clientY - look.y) * 0.004));
+    look.x = e.clientX; look.y = e.clientY;
+  });
+  window.addEventListener('mouseup', function () { look.active = false; });
+
+  /* ---------------- collision ---------------- */
+  function collide(nx, nz, radius) {
+    for (var i = 0; i < colliders.length; i++) {
+      var c = colliders[i];
+      var dx = nx - c.x, dz = nz - c.z;
+      var ox = Math.abs(dx) - (c.hw + radius);
+      var oz = Math.abs(dz) - (c.hd + radius);
+      if (ox < 0 && oz < 0) {
+        if (ox > oz) nx = c.x + Math.sign(dx || 1) * (c.hw + radius);
+        else nz = c.z + Math.sign(dz || 1) * (c.hd + radius);
+      }
+    }
+    return { x: nx, z: nz };
+  }
+
+  /* is a point inside a wall (used to pull the camera out of geometry) */
+  function blockedAt(x, z, pad) {
+    for (var i = 0; i < colliders.length; i++) {
+      var c = colliders[i];
+      if (Math.abs(x - c.x) < c.hw + pad && Math.abs(z - c.z) < c.hd + pad) return true;
+    }
+    return false;
+  }
+  /* how far the camera can sit behind the player before a wall gets in the way */
+  function camRoom(px, pz, dx, dz, maxD) {
+    var step = 0.3, d = 0;
+    while (d < maxD) {
+      d += step;
+      if (blockedAt(px + dx * d, pz + dz * d, 0.4)) return Math.max(1.1, d - step * 1.4);
+    }
+    return maxD;
+  }
+
+  /* ---------------- loop ---------------- */
+  var clock = new THREE.Clock();
+  var running = false;
+  var fpsEl = document.getElementById('pFps');
+  var fpsAcc = 0, fpsFrames = 0;
+
+  function update(dt) {
+    /* movement input: joystick or WASD, relative to where the camera looks */
+    var ix = joy.x, iz = joy.y;
+    if (keys.KeyW || keys.ArrowUp) iz = -1;
+    if (keys.KeyS || keys.ArrowDown) iz = 1;
+    if (keys.KeyA || keys.ArrowLeft) ix = -1;
+    if (keys.KeyD || keys.ArrowRight) ix = 1;
+    var mag = Math.hypot(ix, iz);
+    if (mag > 1) { ix /= mag; iz /= mag; mag = 1; }
+
+    var speed = (keys.ShiftLeft || keys.ShiftRight) ? CFG.run : CFG.walk;
+    var moving = mag > 0.06;
+
+    if (moving) {
+      /* forward is the camera's forward projected on the ground */
+      var fx = Math.sin(camYaw), fz = Math.cos(camYaw);      /* camera forward on the ground */
+      var rx = -Math.cos(camYaw), rz = Math.sin(camYaw);     /* camera right */
+      var dx = (fx * -iz + rx * ix) * speed * dt;
+      var dz = (fz * -iz + rz * ix) * speed * dt;
+      var p = collide(player.x + dx, player.z + dz, 0.45);
+      player.x = p.x; player.z = p.z;
+      var wantYaw = Math.atan2(-iz * fx + ix * rx, -iz * fz + ix * rz);
+      /* shortest angular step toward the movement direction */
+      var d = wantYaw - player.yaw;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      player.yaw += d * Math.min(1, dt * 14);
+      player.walkT += dt * speed * 2.1;
+    } else {
+      player.walkT += dt * 1.2;
+    }
+    player.speed = moving ? speed : 0;
+
+    player.obj.position.set(player.x, 0, player.z);
+    player.obj.rotation.y = player.yaw;
+
+    /* walk cycle */
+    var swing = moving ? Math.sin(player.walkT) * 0.55 : Math.sin(player.walkT * 0.6) * 0.04;
+    var u = player.obj.userData;
+    u.legL.rotation.x = swing;
+    u.legR.rotation.x = -swing;
+    u.armL.rotation.x = -swing * 0.55;
+    u.armR.rotation.x = swing * 0.55;
+    u.body.position.y = moving ? Math.abs(Math.sin(player.walkT * 2)) * 0.03 : 0;
+
+    /* third-person camera behind the player */
+    var targetYaw = player.yaw;
+    /* camera orbits freely; when the player moves, ease it behind them */
+    if (moving && !look.active) {
+      var dd = targetYaw - camYaw;
+      while (dd > Math.PI) dd -= Math.PI * 2;
+      while (dd < -Math.PI) dd += Math.PI * 2;
+      camYaw += dd * Math.min(1, dt * 1.6);
+    }
+    var cd = camDist * Math.cos(camPitch);
+    var bx = -Math.sin(camYaw), bz = -Math.cos(camYaw);
+    cd = camRoom(player.x, player.z, bx, bz, cd);
+    var camX = player.x + bx * cd;
+    var camZ = player.z + bz * cd;
+    var camY = CFG.camHeight + camDist * Math.sin(camPitch);
+    camera.position.set(camX, camY, camZ);
+    camera.lookAt(player.x, CFG.camLook, player.z);
+  }
+
+  function frame() {
+    if (!running) return;
+    var dt = Math.min(clock.getDelta(), 0.05);
+    update(dt);
+    renderer.render(scene, camera);
+    fpsAcc += dt; fpsFrames++;
+    if (fpsAcc > 0.5) {
+      fpsEl.textContent = Math.round(fpsFrames / fpsAcc) + ' FPS';
+      fpsAcc = 0; fpsFrames = 0;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
+
+  document.getElementById('go').addEventListener('click', function () {
+    document.getElementById('start').style.display = 'none';
+    if (!running) { running = true; clock.start(); frame(); }
+  });
+
+  buildWorld();
+  resize();
+  /* render one frame behind the start screen so it is never blank */
+  player.obj.position.set(player.x, 0, player.z);
+  camera.position.set(0, CFG.camHeight, 10);
+  camera.lookAt(0, CFG.camLook, 6);
+  renderer.render(scene, camera);
+
+  /* tiny hook for automated testing */
+  window.JR3 = {
+    scene: scene, camera: camera, player: player, colliders: colliders,
+    start: function () { document.getElementById('go').click(); },
+    look: function (yaw, pitch) { camYaw = yaw; if (pitch != null) camPitch = pitch; },
+    move: function (x, y) { joy.x = x; joy.y = y; },
+    pos: function () { return { x: player.x, z: player.z, yaw: player.yaw }; },
+    warp: function (x, z) { player.x = x; player.z = z; }
+  };
+})();
