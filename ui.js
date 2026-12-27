@@ -108,6 +108,7 @@ const UI = {
     $('arText').textContent = Math.ceil(p.armor);
     const w = WEAPONS[p.weapon], b = bagOf(p);
     $('wName').textContent = w.name;
+    if (this._iconWeapon !== p.weapon + '|' + p.skinId) this.drawHudIcon(p.weapon, p.skinId);
     $('wAmmo').innerHTML = '<b>' + b.mag + '</b> / <span>' + b.reserve + '</span>';
     $('wAmmo').classList.toggle('low', b.mag <= Math.max(1, Math.floor(w.mag * 0.25)));
   },
@@ -232,47 +233,34 @@ const UI = {
     });
   },
 
+  drawHudIcon(key, skinId){
+    const cv = $('wIcon');
+    if (!cv) return;
+    this._iconWeapon = key + '|' + skinId;
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, cv.width, cv.height);
+    const skin = SKIN_BY_ID[skinId] || SKIN_BY_ID[key + '_std'];
+    const len = GUN_LEN[key] || 30;
+    const s = Math.min((cv.width - 14) / len, 1.5);
+    g.save();
+    g.translate(7, cv.height / 2 + 4);
+    drawGunSprite(g, key, skin, s);
+    g.restore();
+  },
+
   drawSkinPreview(cv, skin){
     const g = cv.getContext('2d');
     const w = cv.width, h = cv.height;
     g.clearRect(0, 0, w, h);
-    const bg = g.createRadialGradient(w/2, h/2, 10, w/2, h/2, w * 0.6);
-    bg.addColorStop(0, 'rgba(47,107,255,.18)');
+    const bg = g.createRadialGradient(w/2, h/2, 8, w/2, h/2, w * 0.62);
+    bg.addColorStop(0, 'rgba(47,107,255,.20)');
     bg.addColorStop(1, 'rgba(11,16,32,0)');
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    const len = GUN_LEN[skin.weapon] || 30;
+    const s = Math.min((w - 24) / len, (h - 26) / 22);
     g.save();
-    g.translate(w / 2, h / 2);
-    g.rotate(-0.22);
-    const L = 150, T = skin.weapon === 'sniper' ? 12 : (skin.weapon === 'shotgun' ? 20 : 16);
-    // stock
-    g.fillStyle = skin.colors[1];
-    g.fillRect(-L * 0.34, -T * 0.9, L * 0.34, T * 1.8);
-    // barrel
-    g.fillStyle = skin.colors[0];
-    g.fillRect(-L * 0.5, -T / 2, L, T);
-    // pattern
-    g.fillStyle = skin.colors[1];
-    if (skin.pattern === 'stripe' || skin.pattern === 'flame'){
-      for (let i = -L * 0.4; i < L * 0.45; i += 14) g.fillRect(i, -T / 2, 5, T);
-    } else if (skin.pattern === 'dots'){
-      for (let i = -L * 0.4; i < L * 0.45; i += 15){
-        g.beginPath(); g.arc(i, 0, 3.4, 0, 6.284); g.fill();
-      }
-    } else if (skin.pattern === 'ice'){
-      for (let i = -L * 0.4; i < L * 0.45; i += 12) g.fillRect(i, -T / 2, 3, T * 0.5);
-    } else if (skin.pattern === 'neon'){
-      g.shadowColor = skin.colors[0]; g.shadowBlur = 18;
-      g.fillRect(-L * 0.5, -T * 0.18, L, 3.2);
-      g.shadowBlur = 0;
-    } else if (skin.pattern === 'gold'){
-      g.fillRect(-L * 0.5, -T * 0.3, L, 2.4);
-      g.fillStyle = 'rgba(255,255,255,.6)';
-      g.fillRect(-L * 0.3, -T * 0.5, L * 0.28, 1.6);
-    }
-    // grip + mag
-    g.fillStyle = skin.colors[1];
-    g.fillRect(-L * 0.06, T / 2, 12, T * 1.2);
-    g.fillRect(L * 0.06, T / 2, 9, T * 0.9);
+    g.translate(12, h / 2 + 6);
+    drawGunSprite(g, skin.weapon, skin, s);
     g.restore();
   },
 
