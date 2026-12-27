@@ -8,6 +8,7 @@ const Profile = {
     const stdOwned = WEAPON_ORDER.map(function(w){ return w + '_std'; });
     const stdEquip = {};
     WEAPON_ORDER.forEach(function(w){ stdEquip[w] = w + '_std'; });
+    stdEquip.char = 'op';
     const base = {
       coins: CFG.startCoins,
       owned: stdOwned.slice(),
@@ -26,6 +27,8 @@ const Profile = {
       if (this.data.owned.indexOf(id) === -1) this.data.owned.push(id);
       if (!this.data.equipped[w]) this.data.equipped[w] = id;
     }, this);
+    if (this.data.owned.indexOf('op') === -1) this.data.owned.push('op');
+    if (typeof CHAR_BY_ID !== 'undefined' && !CHAR_BY_ID[this.data.equipped.char]) this.data.equipped.char = 'op';
     this.save();
     return this.data;
   },
@@ -51,6 +54,23 @@ const Profile = {
     this.save();
     return true;
   },
+  ownsChar(id){ return this.data.owned.indexOf(id) !== -1; },
+  buyChar(id){
+    const c = CHAR_BY_ID[id];
+    if (!c || this.ownsChar(id)) return false;
+    if (!this.spend(c.price)) return false;
+    this.data.owned.push(id);
+    this.save();
+    return true;
+  },
+  equipChar(id){
+    const c = CHAR_BY_ID[id];
+    if (!c || !this.ownsChar(id)) return false;
+    this.data.equipped.char = id;
+    this.save();
+    return true;
+  },
+  equippedChar(){ return this.data.equipped.char || 'op'; },
   equippedSkin(weapon){
     return SKIN_BY_ID[this.data.equipped[weapon]] || SKIN_BY_ID[weapon + '_std'];
   },
