@@ -10,6 +10,8 @@ const Game = {
   init(canvas){
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
+    const mm = document.getElementById('minimap');
+    this.miniCtx = mm ? mm.getContext('2d') : null;
     this.resize();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
@@ -215,6 +217,7 @@ const Game = {
       if (!GameMap.blocked(nx, ny, f.r * 0.92)){
         f.x = nx; f.y = ny;
         f.vx = Math.cos(a) * speed; f.vy = Math.sin(a) * speed;
+        f.walk = (f.walk || 0) + stepLen * 0.13;
         return true;
       }
     }
@@ -503,9 +506,11 @@ const Game = {
       ctx.save();
       ctx.beginPath();
       ctx.rect(camX - 20, camY - 20, viewW + 40, viewH + 40);
+      ctx.moveTo(zo.cx + zo.r, zo.cy);
       ctx.arc(zo.cx, zo.cy, zo.r, 0, 6.284, true);
+      ctx.closePath();
       ctx.fillStyle = 'rgba(140,20,40,.34)';
-      ctx.fill();
+      ctx.fill('evenodd');
       ctx.restore();
       ctx.strokeStyle = 'rgba(255,90,110,.9)';
       ctx.lineWidth = 4;
@@ -518,5 +523,6 @@ const Game = {
         ctx.setLineDash([]);
       }
     }
+    if (this.miniCtx && GameMap.mini) GameMap.drawMini(this.miniCtx, this.player, this.zone);
   }
 };
