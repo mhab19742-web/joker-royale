@@ -57,6 +57,10 @@ const Sfx = {
     else if (kind === 'smg'){ this.burst(0.06, 0.32, 3000); this.tone(300, 0.04, 0.12, 'square', 140); }
     else if (kind === 'sniper'){ this.burst(0.30, 0.55, 1400); this.tone(120, 0.22, 0.28, 'sawtooth', 45); }
     else if (kind === 'shotgun'){ this.burst(0.26, 0.55, 900); this.tone(90, 0.16, 0.25, 'square', 40); }
+    else if (kind === 'pistolAuto'){ this.burst(0.07, 0.34, 2600); this.tone(260, 0.05, 0.14, 'square', 110); }
+    else if (kind === 'ar'){ this.burst(0.12, 0.48, 1800); this.tone(180, 0.09, 0.22, 'sawtooth', 70); }
+    else if (kind === 'dmr'){ this.burst(0.20, 0.5, 1500); this.tone(140, 0.14, 0.24, 'square', 55); }
+    else if (kind === 'lmg'){ this.burst(0.16, 0.52, 1200); this.tone(110, 0.11, 0.26, 'sawtooth', 48); }
   },
   hit(){ if (!this.ctx) return; this.burst(0.06, 0.3, 4200, 'bandpass'); this.tone(660, 0.05, 0.12, 'sine', 400); },
   hurt(){ if (!this.ctx) return; this.burst(0.18, 0.4, 700); this.tone(160, 0.12, 0.2, 'sawtooth', 70); },
