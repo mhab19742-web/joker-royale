@@ -250,6 +250,57 @@
     buildTrees();
   }
 
+  /* ---------------- shrinking zone ---------------- */
+  var zone = { r: 62, target: 62, phase: 0, t: 0, t0: 0, mesh: null, tick: 0 };
+
+  function buildZone() {
+    var geo = new THREE.CylinderGeometry(1, 1, 70, 48, 1, true);
+    var m = new THREE.MeshBasicMaterial({
+      color: 0x2f6bff, transparent: true, opacity: 0.16,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+    var mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(0, 35, 0);
+    mesh.scale.set(zone.r, 1, zone.r);
+    scene.add(mesh);
+    zone.mesh = mesh;
+    var floor = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 64), new THREE.MeshBasicMaterial({
+      color: 0x59b8ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false
+    }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0.06;
+    mesh.add(floor);
+    floor.scale.set(1, 1, 1);
+  }
+
+  function updateZone(dt) {
+    if (matchOver) return;
+    if (!zone.t0) zone.t0 = performance.now();
+    /* real elapsed time, so a slow frame rate does not stall the zone */
+    zone.t = (performance.now() - zone.t0) / 1000 - zone.phase * 20;
+    if (zone.t > 20 && zone.phase < 6) {
+      zone.phase++; zone.t = 0;
+      zone.target = Math.max(13, zone.r * 0.72);
+      el.kill.textContent = 'المنطقة بتصغر · Zone shrinking';
+      el.kill.style.opacity = '1'; killFeedT = 2.2;
+    }
+    if (zone.r > zone.target) zone.r = Math.max(zone.target, zone.r - dt * 2.4);
+    zone.mesh.scale.set(zone.r, 1, zone.r);
+
+    zone.tick += dt;
+    if (zone.tick < 1) return;
+    zone.tick = 0;
+    if (Math.hypot(player.x, player.z) > zone.r) hurtPlayer(7);
+    for (var i = 0; i < bots.length; i++) {
+      var b = bots[i];
+      if (!b.alive) continue;
+      if (Math.hypot(b.x, b.z) > zone.r) {
+        b.hp -= 14;
+        if (b.hp <= 0) killBot(b, true);
+      }
+    }
+  }
+
   /* ---------------- loot on the ground ---------------- */
   var loots = [];
   var LOOT_DEF = {
@@ -699,12 +750,14 @@
     }
   }
 
-  function killBot(b) {
+  function killBot(b, silent) {
     b.alive = false;
     scene.remove(b.obj);
-    kills++; coins += 35;
-    el.kill.textContent = 'قتلت ' + b.name + ' · +35 JC';
-    el.kill.style.opacity = '1'; killFeedT = 1.6;
+    if (!silent) {
+      kills++; coins += 35;
+      el.kill.textContent = 'قتلت ' + b.name + ' · +35 JC';
+      el.kill.style.opacity = '1'; killFeedT = 1.6;
+    }
     if (aliveBots() === 0) endMatch(true);
   }
 
@@ -869,6 +922,7 @@
 
   spawnBots();
   spawnLoot();
+  buildZone();
 
   /* ---------------- loop ---------------- */
   var clock = new THREE.Clock();
@@ -984,7 +1038,7 @@
     sun.target.position.set(player.x, 0, player.z);
     sun.target.updateMatrixWorld();
 
-    if (!matchOver) updateBots(dt);
+    if (!matchOver) { updateBots(dt); updateZone(dt); }
     updateCombat(dt);
   }
 
@@ -1036,6 +1090,7 @@
     shoot: function () { playerShoot(); },
     auto: function (on) { firing = !!on; },
     inspect: function (on) { inspecting = !!on; },
+    zone: function () { return { r: zone.r, target: zone.target, phase: zone.phase }; },
     loot: function () { return loots.map(function (l) { return { x: l.x, z: l.z, type: l.type }; }); },
     vehicle: function () { return { driving: buggy.driving, x: buggy.x, z: buggy.z, speed: buggy.speed, yaw: buggy.yaw }; },
     toggleVehicle: function () { toggleVehicle(); },
