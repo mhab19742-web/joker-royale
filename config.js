@@ -11,7 +11,7 @@ const CFG = {
   botRadius: 15,
   pickupRadius: 34,
   viewWidth: 405,          // world units visible across the screen width
-  viewMinH: 380,           // never show less than this many world units top-to-bottom
+  viewMinH: 268,           // never show less than this many world units top-to-bottom
   zone: [
     { wait: 24, shrink: 16, to: 0.60, dps: 2 },
     { wait: 18, shrink: 14, to: 0.40, dps: 4 },
@@ -78,6 +78,14 @@ WEAPON_ORDER.forEach(function(w){
 });
 const SKIN_BY_ID = {};
 SKINS.forEach(s => { SKIN_BY_ID[s.id] = s; });
+
+/* character skins: the operator is the free default, the jester is the legendary drop */
+const CHAR_SKINS = [
+  { id:'op',     name:'الأوبريتور',      sub:'الأساسي',   price:0,    tag:'std' },
+  { id:'jester', name:'الجوكر الأسطوري', sub:'أسطوري',    price:1200, tag:'legend' }
+];
+const CHAR_BY_ID = {};
+CHAR_SKINS.forEach(c => { CHAR_BY_ID[c.id] = c; });
 
 /* Recharge codes (v1: checked on the device, one use per device) */
 const RECHARGE_CODES = {
