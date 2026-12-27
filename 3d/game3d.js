@@ -250,6 +250,167 @@
     buildTrees();
   }
 
+  /* ---------------- JC economy: shop, skins, recharge ---------------- */
+  var STORE_KEY = 'jr3_save_v1';
+  var SAVE = { coins: 120, owned: ['gun_std', 'op'], equipped: { gun: 'gun_std', char: 'op' }, codes: [] };
+
+  function loadSave() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && typeof o.coins === 'number') {
+          SAVE.coins = o.coins;
+          SAVE.owned = Array.isArray(o.owned) ? o.owned : SAVE.owned;
+          SAVE.equipped = o.equipped || SAVE.equipped;
+          SAVE.codes = Array.isArray(o.codes) ? o.codes : [];
+        }
+      }
+    } catch (e) {}
+  }
+  function saveNow() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(SAVE)); } catch (e) {}
+  }
+
+  var GUN_SKINS = [
+    { id: 'gun_std', name: 'السلاح الأساسي', price: 0, color: 0x14181f },
+    { id: 'gun_blue', name: 'أزرق نيون', price: 150, color: 0x2f6bff },
+    { id: 'gun_gold', name: 'ذهبي', price: 400, color: 0xc9a227 },
+    { id: 'gun_royal', name: 'بنفسجي أسطوري', price: 900, color: 0x7b2ff7 }
+  ];
+  var CHAR_SKINS3 = [
+    { id: 'op', name: 'الأوبريتور', price: 0, swatch: '#33405f',
+      pal: { jacket: 0x33405f, jacketDark: 0x1c2436, trim: 0x9be32b, trouser: 0x1e232d,
+             boot: 0x6b4526, hair: 0x0c0f15, skin: 0xe8b48a, glove: 0x10141b } },
+    { id: 'jester', name: 'الجوكر الأسطوري', price: 1200, swatch: '#6a2fa0',
+      pal: { jacket: 0x5b2a94, jacketDark: 0x2d1350, trim: 0xffd166, trouser: 0x241338,
+             boot: 0x3a2a18, hair: 0x1a0f28, skin: 0xe8b48a, glove: 0x1b1030 } }
+  ];
+  var RECHARGE_CODES = { 'JOKER100': 100, 'JOKER250': 250, 'JOKER500': 500, 'BOOST75': 75, 'WELCOME50': 50 };
+
+  function findSkin(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return list[0];
+  }
+
+  function applyGunSkin() {
+    var sk = findSkin(GUN_SKINS, SAVE.equipped.gun);
+    if (player && player.obj && player.obj.userData && player.obj.userData.gun) {
+      player.obj.userData.gun.material.color.setHex(sk.color);
+    }
+  }
+
+  function applyCharSkin() {
+    var sk = findSkin(CHAR_SKINS3, SAVE.equipped.char);
+    if (!player || !player.obj) return;
+    var old = player.obj;
+    var next = makeCharacter(sk.pal);
+    next.position.copy(old.position);
+    next.rotation.copy(old.rotation);
+    scene.add(next);
+    scene.remove(old);
+    player.obj = next;
+    applyGunSkin();
+  }
+
+  function renderShop(tab) {
+    var grid = document.getElementById('shopGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    var list = tab === 'char' ? CHAR_SKINS3 : GUN_SKINS;
+    for (var i = 0; i < list.length; i++) {
+      (function (item) {
+        var owned = SAVE.owned.indexOf(item.id) >= 0;
+        var on = SAVE.equipped[tab === 'char' ? 'char' : 'gun'] === item.id;
+        var card = document.createElement('div');
+        card.className = 'card';
+        var sw = document.createElement('div');
+        sw.className = 'sw';
+        sw.style.background = item.swatch || ('#' + item.color.toString(16).padStart(6, '0'));
+        var nm = document.createElement('div');
+        nm.className = 'nm';
+        nm.textContent = item.name;
+        var pr = document.createElement('div');
+        pr.className = 'pr';
+        pr.textContent = item.price === 0 ? 'مجاني' : item.price + ' JC';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = on ? 'on' : (owned ? 'owned' : '');
+        btn.textContent = on ? 'مستخدم' : (owned ? 'استخدم' : 'اشتري');
+        btn.addEventListener('click', function () {
+          if (owned) {
+            SAVE.equipped[tab === 'char' ? 'char' : 'gun'] = item.id;
+          } else if (SAVE.coins >= item.price) {
+            SAVE.coins -= item.price;
+            SAVE.owned.push(item.id);
+            SAVE.equipped[tab === 'char' ? 'char' : 'gun'] = item.id;
+          } else {
+            document.getElementById('redeemMsg');
+            return;
+          }
+          coins = SAVE.coins;
+          saveNow();
+          if (tab === 'char') applyCharSkin(); else applyGunSkin();
+          updateShopBalance();
+          renderShop(tab);
+        });
+        card.appendChild(sw); card.appendChild(nm); card.appendChild(pr); card.appendChild(btn);
+        grid.appendChild(card);
+      })(list[i]);
+    }
+  }
+
+  function updateShopBalance() {
+    var a = document.getElementById('shopCoins');
+    var b = document.getElementById('rechCoins');
+    if (a) a.textContent = SAVE.coins;
+    if (b) b.textContent = SAVE.coins;
+  }
+
+  function wireShop() {
+    loadSave();
+    var shop = document.getElementById('shop');
+    var rech = document.getElementById('recharge');
+    var tab = 'gun';
+    document.getElementById('btnShop').addEventListener('click', function () {
+      updateShopBalance(); renderShop(tab); shop.classList.add('open');
+    });
+    document.getElementById('shopClose').addEventListener('click', function () { shop.classList.remove('open'); });
+    var tabs = document.querySelectorAll('#shop .tab');
+    for (var i = 0; i < tabs.length; i++) {
+      (function (t) {
+        t.addEventListener('click', function () {
+          for (var k = 0; k < tabs.length; k++) tabs[k].classList.remove('on');
+          t.classList.add('on');
+          tab = t.getAttribute('data-tab');
+          renderShop(tab);
+        });
+      })(tabs[i]);
+    }
+    document.getElementById('btnRech').addEventListener('click', function () {
+      updateShopBalance(); rech.classList.add('open');
+    });
+    document.getElementById('rechClose').addEventListener('click', function () { rech.classList.remove('open'); });
+    document.getElementById('btnRedeem').addEventListener('click', function () {
+      var inp = document.getElementById('codeInput');
+      var msg = document.getElementById('redeemMsg');
+      var code = (inp.value || '').trim().toUpperCase();
+      if (!code) { msg.textContent = 'اكتب الكود الأول'; msg.style.color = '#ff8a8a'; return; }
+      if (SAVE.codes.indexOf(code) >= 0) { msg.textContent = 'الكود ده مستخدم قبل كده'; msg.style.color = '#ff8a8a'; return; }
+      var val = RECHARGE_CODES[code];
+      if (!val) { msg.textContent = 'الكود غلط أو مش موجود'; msg.style.color = '#ff8a8a'; return; }
+      SAVE.codes.push(code);
+      SAVE.coins += val;
+      coins = SAVE.coins;
+      saveNow(); updateShopBalance();
+      inp.value = '';
+      msg.textContent = 'تم · +' + val + ' JC';
+      msg.style.color = '#a6ff2e';
+    });
+    coins = SAVE.coins;
+    updateShopBalance();
+  }
+
   /* ---------------- sound: generated with WebAudio, no audio files ---------------- */
   var AC = null, MASTER = null, muted = false;
 
@@ -854,6 +1015,9 @@
     document.getElementById('resCoins').textContent = '+' + (win ? 250 + kills * 35 : kills * 35);
     document.getElementById('resOf').textContent = (bots.length + 1);
     box.style.display = 'flex';
+    SAVE.coins += (win ? 250 + kills * 35 : kills * 35);
+    coins = SAVE.coins;
+    saveNow(); updateShopBalance();
     if (win) SFX.win(); else SFX.lose();
   }
 
@@ -1139,6 +1303,8 @@
   });
 
   buildWorld();
+  wireShop();
+  applyGunSkin();
   resize();
   /* render one frame behind the start screen so it is never blank */
   player.obj.position.set(player.x, 0, player.z);
@@ -1160,6 +1326,22 @@
     auto: function (on) { firing = !!on; },
     inspect: function (on) { inspecting = !!on; },
     zone: function () { return { r: zone.r, target: zone.target, phase: zone.phase }; },
+    save: function () { return { coins: SAVE.coins, owned: SAVE.owned.slice(), equipped: SAVE.equipped }; },
+    buy: function (id) {
+      var item = null, tab = 'gun';
+      for (var i = 0; i < GUN_SKINS.length; i++) if (GUN_SKINS[i].id === id) item = GUN_SKINS[i];
+      for (var j = 0; j < CHAR_SKINS3.length; j++) if (CHAR_SKINS3[j].id === id) { item = CHAR_SKINS3[j]; tab = 'char'; }
+      if (!item) return false;
+      if (SAVE.owned.indexOf(id) < 0) {
+        if (SAVE.coins < item.price) return false;
+        SAVE.coins -= item.price; SAVE.owned.push(id);
+      }
+      SAVE.equipped[tab] = id;
+      coins = SAVE.coins; saveNow();
+      if (tab === 'char') applyCharSkin(); else applyGunSkin();
+      updateShopBalance();
+      return true;
+    },
     audio: function () { return { ready: !!AC, state: AC ? AC.state : 'none', muted: muted }; },
     loot: function () { return loots.map(function (l) { return { x: l.x, z: l.z, type: l.type }; }); },
     vehicle: function () { return { driving: buggy.driving, x: buggy.x, z: buggy.z, speed: buggy.speed, yaw: buggy.yaw }; },
