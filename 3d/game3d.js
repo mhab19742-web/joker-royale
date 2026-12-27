@@ -1298,6 +1298,8 @@
 
   document.getElementById('go').addEventListener('click', function () {
     audioInit();
+    lobby.on = false;
+    document.querySelector('.hud').style.display = 'block';
     document.getElementById('start').style.display = 'none';
     if (!running) { running = true; clock.start(); frame(); }
   });
@@ -1306,11 +1308,24 @@
   wireShop();
   applyGunSkin();
   resize();
-  /* render one frame behind the start screen so it is never blank */
+  /* the start screen shows the character standing on a slowly turning camera */
   player.obj.position.set(player.x, 0, player.z);
-  camera.position.set(0, CFG.camHeight, 10);
-  camera.lookAt(0, CFG.camLook, 6);
-  renderer.render(scene, camera);
+  var lobby = { on: true, a: 0.6 };
+  function lobbyFrame() {
+    if (!lobby.on) return;
+    lobby.a += 0.0045;
+    var r = 4.6;
+    camera.position.set(player.x + Math.sin(lobby.a) * r, 1.5, player.z + Math.cos(lobby.a) * r);
+    camera.lookAt(player.x, 1.5, player.z);
+    player.obj.rotation.y = lobby.a + Math.PI;
+    if (player.obj.userData && player.obj.userData.legL) {
+      player.obj.userData.legL.rotation.x = Math.sin(lobby.a * 2) * 0.03;
+      player.obj.userData.legR.rotation.x = -Math.sin(lobby.a * 2) * 0.03;
+    }
+    renderer.render(scene, camera);
+    requestAnimationFrame(lobbyFrame);
+  }
+  lobbyFrame();
 
   /* tiny hook for automated testing */
   window.JR3 = {
