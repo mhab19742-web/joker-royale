@@ -6,7 +6,7 @@ const GameMap = {
   build(seed){
     const rng = makeRng(seed || 12345);
     const W = this.W = CFG.world, H = this.H = CFG.world;
-    this.obstacles = []; this.water = []; this.areas = [];
+    this.obstacles = []; this.water = []; this.areas = []; this.rooms = [];
 
     this.areas = [
       { name:'القرية',    x: 620,  y: 640,  r: 430, kind:'village' },
@@ -89,10 +89,74 @@ const GameMap = {
       if (p) this.obstacles.push({ t:'circle', kind:'rock', x:p.x, y:p.y, r:16+rng()*22 });
     }
 
+    this._decorate(rng);
     this._buildGrid();
     this._renderBg(rng);
     this._renderMini();
     return this;
+  },
+
+  /* interior furniture + area props: pure decoration, no collision, so it never traps a bot */
+  _decorate(rng){
+    const D = (kind, x, y, w, h, extra) => {
+      this.obstacles.push(Object.assign({ t:'decor', kind, x, y, w, h }, extra || {}));
+    };
+    // furniture in every building, placed against the walls away from the door
+    for (const rm of this.rooms){
+      const pad = 26;
+      const x0 = rm.x + pad, y0 = rm.y + pad;
+      const x1 = rm.x + rm.w - pad, y1 = rm.y + rm.h - pad;
+      if (x1 - x0 < 70 || y1 - y0 < 70) continue;
+      const factory = rm.kind === 'factory';
+      // one piece against the wall opposite the doorway
+      if (rm.door === 'n') D(factory ? 'shelf' : 'shelf', x0 + 8, y1 - 30, Math.min(110, x1-x0-16), 26);
+      if (rm.door === 's') D('shelf', x0 + 8, y0 + 6, Math.min(110, x1-x0-16), 26);
+      if (rm.door === 'w') D('shelf', x1 - 28, y0 + 8, 26, Math.min(110, y1-y0-16));
+      if (rm.door === 'e') D('shelf', x0 + 6, y0 + 8, 26, Math.min(110, y1-y0-16));
+      // a table or machine in the middle
+      const cw = factory ? 68 : 56, ch = factory ? 56 : 34;
+      D(factory ? 'machine' : 'table',
+        clamp(rm.x + rm.w*0.32, x0, x1 - cw), clamp(rm.y + rm.h*0.42, y0, y1 - ch), cw, ch);
+      // crates in a corner
+      D('crateStack', x1 - 46, y1 - 46, 40, 40);
+      if (rng() < 0.5) D('crateStack', x0 + 4, y1 - 42, 36, 36);
+    }
+    // area props, out in the open ring around each named area
+    for (const a of this.areas){
+      const ring = (i, n, d0, d1) => {
+        const ang = (i/n)*6.284 + rng()*0.4;
+        const d = d0 + rng()*(d1-d0);
+        return { x: a.x + Math.cos(ang)*d, y: a.y + Math.sin(ang)*d };
+      };
+      if (a.kind === 'port'){
+        for (let i=0;i<16;i++){
+          const p = ring(i, 16, a.r*1.02, a.r*1.55);
+          if (this.inWater(p.x, p.y) || this.blocked(p.x, p.y, 20)) continue;
+          const vert = rng() < 0.5;
+          D('container', p.x - (vert?26:52), p.y - (vert?52:26), vert?52:104, vert?104:52,
+            { tint: ['#b4532a','#2f6b8f','#8a6a2f','#4a6b46','#7a3550'][i%5] });
+        }
+      } else if (a.kind === 'factory'){
+        for (let i=0;i<12;i++){
+          const p = ring(i, 12, a.r*1.02, a.r*1.5);
+          if (this.blocked(p.x, p.y, 20)) continue;
+          D('machine', p.x - 34, p.y - 30, 68, 60);
+        }
+      } else if (a.kind === 'farm'){
+        for (let i=0;i<12;i++){
+          const p = ring(i, 12, a.r*0.95, a.r*1.6);
+          if (this.blocked(p.x, p.y, 20)) continue;
+          D('plot', p.x - 60, p.y - 40, 120, 80);
+        }
+      } else {
+        for (let i=0;i<12;i++){
+          const p = ring(i, 12, a.r*1.0, a.r*1.55);
+          if (this.blocked(p.x, p.y, 20)) continue;
+          if (i % 4 === 0) D('well', p.x - 26, p.y - 26, 52, 52);
+          else D('fence', p.x - 55, p.y - 6, 110, 12);
+        }
+      }
+    }
   },
 
   _freeSpot(rng, minR, margin){
@@ -369,6 +433,85 @@ const GameMap = {
         g.fillStyle = '#6b4a2a'; g.fillRect(o.x*s,o.y*s,o.w*s,o.h*s);
         g.strokeStyle = '#8d6437'; g.lineWidth = 2*s;
         g.strokeRect(o.x*s,o.y*s,o.w*s,o.h*s);
+      } else if (o.kind === 'table'){
+        const tx = o.x*s, ty = o.y*s, tw = o.w*s, th = o.h*s;
+        g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(tx+4*s, ty+5*s, tw, th);
+        g.fillStyle = '#6d4a28'; g.fillRect(tx, ty, tw, th);
+        g.fillStyle = '#8a6035'; g.fillRect(tx, ty, tw, th*0.42);
+        g.fillStyle = '#4a3018'; g.fillRect(tx, ty + th*0.72, tw, th*0.28);
+        g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(tx+2*s, ty+1.5*s, tw-4*s, 1.6*s);
+      } else if (o.kind === 'shelf'){
+        const tx = o.x*s, ty = o.y*s, tw = o.w*s, th = o.h*s;
+        g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(tx+3*s, ty+4*s, tw, th);
+        g.fillStyle = '#3b4250'; g.fillRect(tx, ty, tw, th);
+        const cols = ['#c2762f','#5b8bb0','#8f4a5a','#6f8a45'];
+        for (let i=0;i<4;i++){
+          g.fillStyle = cols[i];
+          g.fillRect(tx + (3 + i*(o.w-6)/4)*s, ty + 3*s, (o.w-8)/4*s, th*0.62);
+        }
+      } else if (o.kind === 'crateStack'){
+        const tx = o.x*s, ty = o.y*s, tw = o.w*s, th = o.h*s;
+        g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(tx+4*s, ty+5*s, tw, th);
+        g.fillStyle = '#7a5530'; g.fillRect(tx, ty, tw, th);
+        g.strokeStyle = '#4d3319'; g.lineWidth = 1.6*s;
+        g.strokeRect(tx + 0.8*s, ty + 0.8*s, tw - 1.6*s, th - 1.6*s);
+        g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx+tw, ty+th); g.stroke();
+        g.beginPath(); g.moveTo(tx+tw, ty); g.lineTo(tx, ty+th); g.stroke();
+        g.fillStyle = 'rgba(255,225,170,.16)'; g.fillRect(tx, ty, tw, 2*s);
+      } else if (o.kind === 'machine'){
+        const tx = o.x*s, ty = o.y*s, tw = o.w*s, th = o.h*s;
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(tx+5*s, ty+6*s, tw, th);
+        const mg = g.createLinearGradient(tx, ty, tx+tw, ty+th);
+        mg.addColorStop(0,'#5c6673'); mg.addColorStop(0.55,'#3f4854'); mg.addColorStop(1,'#2b333d');
+        g.fillStyle = mg; g.fillRect(tx, ty, tw, th);
+        g.fillStyle = '#20262e'; g.fillRect(tx + tw*0.12, ty + th*0.12, tw*0.76, th*0.3);
+        g.fillStyle = '#a6ff2e'; g.fillRect(tx + tw*0.16, ty + th*0.2, tw*0.16, th*0.1);
+        g.fillStyle = '#ff6b2c'; g.fillRect(tx + tw*0.4, ty + th*0.2, tw*0.1, th*0.1);
+        g.fillStyle = '#1a1f26'; g.fillRect(tx + tw*0.1, ty + th*0.6, tw*0.8, th*0.22);
+        g.strokeStyle = 'rgba(190,210,235,.22)'; g.lineWidth = 1.4*s;
+        g.strokeRect(tx + 0.7*s, ty + 0.7*s, tw - 1.4*s, th - 1.4*s);
+      } else if (o.kind === 'container'){
+        const tx = o.x*s, ty = o.y*s, tw = o.w*s, th = o.h*s;
+        g.fillStyle = 'rgba(0,0,0,.36)'; g.fillRect(tx+6*s, ty+7*s, tw, th);
+        g.fillStyle = o.tint || '#b4532a'; g.fillRect(tx, ty, tw, th);
+        g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 1.2*s;
+        if (o.w > o.h){
+          for (let x = 6; x < o.w; x += 9){ g.beginPath(); g.moveTo(tx+x*s, ty); g.lineTo(tx+x*s, ty+th); g.stroke(); }
+        } else {
+          for (let y = 6; y < o.h; y += 9){ g.beginPath(); g.moveTo(tx, ty+y*s); g.lineTo(tx+tw, ty+y*s); g.stroke(); }
+        }
+        g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(tx, ty, tw, 2.4*s);
+        g.fillStyle = 'rgba(0,0,0,.30)'; g.fillRect(tx, ty + th - 2.4*s, tw, 2.4*s);
+      } else if (o.kind === 'plot'){
+        const tx = o.x*s, ty = o.y*s, tw = o.w*s, th = o.h*s;
+        g.fillStyle = '#4a3a24'; g.fillRect(tx, ty, tw, th);
+        g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(tx, ty, tw, th*0.15);
+        for (let y = 6; y < o.h - 4; y += 12){
+          g.fillStyle = '#3a2c1a'; g.fillRect(tx, ty + y*s, tw, 5*s);
+          g.fillStyle = '#5f8f3e';
+          for (let x = 6; x < o.w - 4; x += 14){
+            g.beginPath(); g.arc(tx + x*s, ty + (y+2.5)*s, 3.4*s, 0, 6.284); g.fill();
+          }
+        }
+        g.strokeStyle = 'rgba(90,66,38,.9)'; g.lineWidth = 2*s; g.strokeRect(tx, ty, tw, th);
+      } else if (o.kind === 'fence'){
+        const tx = o.x*s, ty = o.y*s, tw = o.w*s, th = o.h*s;
+        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(tx+3*s, ty+4*s, tw, th);
+        g.fillStyle = '#7b5c34'; g.fillRect(tx, ty + th*0.18, tw, th*0.22);
+        g.fillRect(tx, ty + th*0.6, tw, th*0.22);
+        for (let x = 0; x <= o.w; x += 26){
+          g.fillStyle = '#5d431f'; g.fillRect(tx + x*s, ty, 4*s, th);
+        }
+      } else if (o.kind === 'well'){
+        const tx = o.x*s, ty = o.y*s, tw = o.w*s;
+        g.fillStyle = 'rgba(0,0,0,.34)';
+        g.beginPath(); g.arc(tx + tw*0.56, ty + tw*0.6, tw*0.5, 0, 6.284); g.fill();
+        g.fillStyle = '#6b7280';
+        g.beginPath(); g.arc(tx + tw*0.5, ty + tw*0.5, tw*0.48, 0, 6.284); g.fill();
+        g.fillStyle = '#20262e';
+        g.beginPath(); g.arc(tx + tw*0.5, ty + tw*0.5, tw*0.32, 0, 6.284); g.fill();
+        g.fillStyle = '#8f98a6';
+        g.beginPath(); g.arc(tx + tw*0.4, ty + tw*0.4, tw*0.16, 0, 6.284); g.fill();
       } else if (o.kind === 'bush'){
         const bx = o.x*s, by = o.y*s, br = o.r*s;
         g.fillStyle = 'rgba(0,0,0,.25)';
