@@ -1,169 +1,207 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0b1020">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="Joker Royale - لعبة باتل رويال سريعة في المتصفح">
+<meta name="theme-color" content="#0b1220">
 <title>Joker Royale</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
-<link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=7">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;color:#eef2ff;
+    font-family:'Cairo','Tajawal',Tahoma,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+  .pill{position:absolute;background:rgba(8,13,26,.72);border:1px solid rgba(90,120,190,.4);
+    border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;backdrop-filter:blur(6px)}
+  #pAlive{top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%)}
+  #pAlive b{color:#a6ff2e}
+  #pCoins{top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));color:#ffd166}
+  #pFps{top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));color:#8fa0c8;font-size:11px}
+  #bars{position:absolute;top:calc(46px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));
+    width:34%;display:flex;flex-direction:column;gap:4px}
+  .bar{height:11px;border-radius:999px;background:rgba(8,12,24,.8);border:1px solid rgba(90,120,190,.35);overflow:hidden}
+  .bar i{display:block;height:100%;width:100%;transform-origin:right center;transition:transform .12s}
+  #hp i{background:linear-gradient(90deg,#ff4d5a,#7fe0a0)}
+  #ar i{background:linear-gradient(90deg,#3f7bff,#7fd7ff)}
+  #ammo{position:absolute;right:calc(20px + env(safe-area-inset-right));bottom:calc(212px + env(safe-area-inset-bottom));
+    font-size:22px;font-weight:900;letter-spacing:1px;text-shadow:0 2px 10px #000}
+  #ammo span{font-size:14px;color:#93a3c9}
+  #joy{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));
+    width:120px;height:120px;border-radius:50%;background:rgba(12,20,38,.5);border:1px solid rgba(120,160,255,.35);
+    pointer-events:auto;touch-action:none}
+  #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#7fb2ff,#2f6bff);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+  #fire{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));
+    width:96px;height:96px;border-radius:50%;border:0;color:#fff;font-family:inherit;font-weight:900;font-size:18px;
+    background:radial-gradient(circle at 35% 30%,#ff6b74,#c8161f);box-shadow:0 8px 22px rgba(230,57,70,.45);
+    pointer-events:auto}
+  #fire:active{transform:scale(.96)}
+  #reload{position:absolute;right:calc(124px + env(safe-area-inset-right));bottom:calc(34px + env(safe-area-inset-bottom));
+    width:66px;height:46px;border-radius:14px;border:1px solid #2b3757;background:#16203a;color:#dbe4ff;
+    font-family:inherit;font-weight:800;font-size:13px;pointer-events:auto}
+  #enter{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(140px + env(safe-area-inset-bottom));
+    width:96px;height:44px;border-radius:14px;border:0;background:linear-gradient(180deg,#a6ff2e,#5aa300);
+    color:#10200a;font-family:inherit;font-weight:900;font-size:14px;pointer-events:auto;display:none}
+  #start{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+    gap:5px;padding:3vh 20px 0;text-align:center;
+    background:linear-gradient(180deg,rgba(9,14,30,.97) 0%,rgba(9,14,30,.9) 40%,rgba(9,14,30,.35) 72%,rgba(9,14,30,0) 100%)}
+  #start h1{margin:0;font-size:clamp(26px,6vw,46px);letter-spacing:3px;color:#fff;text-shadow:0 0 22px rgba(47,107,255,.6)}
+  #start h1 em{color:#e63946;font-style:normal;text-shadow:0 0 26px rgba(230,57,70,.6)}
+  #start p{margin:2px;color:#a9b6d6;font-size:14px}
+  #go{margin-top:10px;padding:13px 42px;border:0;border-radius:18px;font-family:inherit;font-size:18px;font-weight:900;
+    color:#fff;background:linear-gradient(180deg,#ff4d5a,#c8161f);box-shadow:0 8px 22px rgba(230,57,70,.4)}
+  .hint{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));font-size:12px;
+    color:#8b9ac0;margin:0;text-align:center}
+  .crosshair{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:.75}
+  .crosshair:before,.crosshair:after{content:'';position:absolute;background:#d8ffe0}
+  .crosshair:before{left:50%;top:0;width:2px;height:26px;margin-left:-1px}
+  .crosshair:after{top:50%;left:0;height:2px;width:26px;margin-top:-1px}
+  #hit{position:fixed;inset:0;background:radial-gradient(circle,rgba(255,40,60,0) 45%,rgba(255,40,60,.55) 100%);
+    opacity:0;pointer-events:none;transition:opacity .18s;z-index:9}
+  #kill{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-weight:900;color:#a6ff2e;
+    text-shadow:0 2px 12px #000;opacity:0;transition:opacity .2s;font-size:15px}
+  .mini{pointer-events:auto;border:1px solid rgba(90,120,190,.45);background:rgba(14,22,42,.82);color:#dbe4ff;
+    font-family:inherit;font-weight:800;font-size:12px;border-radius:12px;padding:7px 12px}
+  #menuBtns{position:absolute;top:calc(46px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));
+    display:flex;gap:7px;z-index:12}
+  .sheet{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;gap:10px;padding:14px;
+    background:linear-gradient(180deg,rgba(9,14,28,.98),rgba(7,10,20,.99));overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .sheet.open{display:flex}
+  .sheet-head{display:flex;align-items:center;gap:10px}
+  .sheet-t{font-size:18px;font-weight:900}
+  .bal{margin-inline-start:auto;color:#ffd166;font-weight:900}
+  .x{border:0;background:#1b2742;color:#cfd9f5;font-size:16px;font-weight:900;border-radius:12px;padding:6px 12px;font-family:inherit}
+  .tabs{display:flex;gap:8px}
+  .tab{flex:1;border:1px solid #26324f;background:#131d33;color:#b9c6e6;font-family:inherit;font-weight:800;
+    font-size:13px;border-radius:12px;padding:9px}
+  .tab.on{background:linear-gradient(180deg,#2f6bff,#1b3fb0);color:#fff;border-color:#2f6bff}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .card{background:rgba(20,30,54,.92);border:1px solid #26324f;border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px}
+  .card .nm{font-size:13px;font-weight:800}
+  .card .sw{height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.12)}
+  .card .pr{font-size:12px;color:#ffd166;font-weight:800}
+  .card button{border:0;border-radius:12px;padding:9px;font-family:inherit;font-weight:900;font-size:13px;color:#fff;
+    background:linear-gradient(180deg,#ff4d5a,#c8161f)}
+  .card button.owned{background:linear-gradient(180deg,#3a7a2a,#25611a)}
+  .card button.on{background:linear-gradient(180deg,#2f6bff,#1b3fb0)}
+  .note{font-size:12px;color:#7b8ab0;text-align:center;margin-top:6px}
+  .fld{display:flex;gap:8px}
+  .fld input{flex:1;border:1px solid #2b3757;background:#101a30;color:#eef2ff;border-radius:12px;padding:12px;
+    font-family:inherit;font-size:15px;letter-spacing:1px}
+  .fld button{border:0;border-radius:12px;padding:12px 18px;font-family:inherit;font-weight:900;color:#fff;
+    background:linear-gradient(180deg,#ff4d5a,#c8161f)}
+  .vnum{font-size:26px;font-weight:900;letter-spacing:2px;color:#a6ff2e;text-align:center;padding:10px;
+    background:#0f1728;border:1px dashed #2b3757;border-radius:14px}
+  .packs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .pack{background:#131d33;border:1px solid #26324f;border-radius:12px;padding:8px;text-align:center;font-size:12px}
+  .pack b{display:block;color:#fff;font-size:15px}
+  .msg{font-size:13px;font-weight:800;min-height:18px;text-align:center}
+  #result{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;background:radial-gradient(120% 90% at 50% 0%,rgba(21,32,74,.96),rgba(10,16,32,.97));text-align:center;padding:18px}
+  #resTitle{font-size:18px;color:#dbe4ff;font-weight:800}
+  #resTitle.win{color:#a6ff2e}
+  #resPlace{font-size:clamp(46px,13vh,76px);font-weight:900;color:#ffd166;line-height:1;text-shadow:0 0 26px rgba(255,209,102,.4)}
+  .res-sub{font-size:13px;color:#93a3c9}
+  .res-cards{display:flex;gap:10px;margin:8px 0 4px}
+  .rc{background:rgba(20,30,54,.9);border:1px solid #26324f;border-radius:14px;padding:8px 22px}
+  .rc b{display:block;font-size:20px;color:#fff}
+  .rc span{font-size:11px;color:#8494bb}
+  #resAgain{margin-top:8px;padding:13px 42px;border:0;border-radius:16px;font-family:inherit;font-size:17px;font-weight:900;
+    color:#fff;background:linear-gradient(180deg,#ff4d5a,#c8161f);box-shadow:0 8px 22px rgba(230,57,70,.4)}
+</style>
 </head>
 <body>
-<div id="app">
-  <canvas id="game"></canvas>
-
-  <div id="hud" class="hide">
-    <button id="btnPause" class="pbtn" type="button" aria-label="وقفة">II</button>
-    <canvas id="minimap" width="156" height="156"></canvas>
-    <div class="hud-top">
-      <div class="pill"><span>أحياء</span><b id="hudAlive">19</b></div>
-      <div class="pill zone"><span id="hudZoneLbl">المنطقة</span><b id="hudZone">--</b></div>
-      <div class="pill coin"><span>JC</span><b id="hudCoins">0</b></div>
-    </div>
-    <div class="hud-vitals">
-      <div class="bar hp"><i id="hpFill"></i><em id="hpText">100</em></div>
-      <div class="bar ar"><i id="arFill"></i><em id="arText">0</em></div>
-    </div>
-    <div class="hud-weapon">
-      <canvas id="wIcon" width="150" height="56"></canvas>
-      <div id="wName">مسدس</div>
-      <div id="wAmmo"><b>12</b> / <span>36</span></div>
-    </div>
-    <div id="joyZone">
-      <div id="joyBase"><div id="joyKnob"></div></div>
-    </div>
-    <div class="hud-actions">
-      <button id="btnReload" class="rbtn" type="button">تلقيم</button>
-      <button id="btnFire" class="fbtn" type="button">ضرب</button>
-    </div>
-    <div id="toast"></div>
-    <div id="countdown" class="hide"></div>
-    <div id="zoneWarn" class="hide">برّه المنطقة الآمنة! ارجع بسرعة</div>
-    <div id="damageFx"></div>
+<canvas id="c"></canvas>
+<div id="hit"></div>
+<div class="hud">
+  <div class="pill" id="pFps">--</div>
+  <div class="pill" id="pAlive">أحياء <b id="alive">6</b></div>
+  <div class="pill" id="pCoins">120 JC</div>
+  <div id="bars">
+    <div class="bar" id="hp"><i></i></div>
+    <div class="bar" id="ar"><i style="transform:scaleX(0)"></i></div>
   </div>
-
-  <div id="menu" class="screen">
-    <canvas id="menuBg"></canvas>
-    <div class="logo">
-      <div class="logo-top">JOKER</div>
-      <div class="logo-bot">ROYALE</div>
-    </div>
-    <div class="tag">باتل رويال 2D — آخر واحد واقف يكسب</div>
-    <div class="coinbar"><span class="c-ico">🪙</span><b id="menuCoins">0</b><span class="c-lbl">جوكر كوينز</span></div>
-    <button id="btnPlay" class="big red" type="button">ابدأ المباراة</button>
-    <div class="row">
-      <button id="btnStore" class="mid blue" type="button">المتجر</button>
-      <button id="btnRecharge" class="mid dark" type="button">اشحن JC</button>
-    </div>
-    <button id="btnHow" class="link" type="button">إزاي تلعب؟</button>
-    <div id="menuStats" class="stats"></div>
-    <div class="foot">بدون تسجيل دخول · يشتغل على الموبايل</div>
-  </div>
-
-  <div id="store" class="screen hide">
-    <div class="head">
-      <button id="btnStoreBack" class="back" type="button">رجوع</button>
-      <div class="head-t">المتجر</div>
-      <div class="coinbar small"><span class="c-ico">🪙</span><b id="storeCoins">0</b></div>
-    </div>
-    <div id="storeTabs" class="tabs"></div>
-    <div id="storeGrid" class="grid"></div>
-    <div class="note">السكنات شكل بس — مفيش أي ميزة بتخلي اللعب أسهل.</div>
-  </div>
-
-  <div id="recharge" class="screen hide">
-    <div class="head">
-      <button id="btnRechBack" class="back" type="button">رجوع</button>
-      <div class="head-t">اشحن JC</div>
-      <div class="coinbar small"><span class="c-ico">🪙</span><b id="rechCoins">0</b></div>
-    </div>
-    <div class="card">
-      <div class="card-t">كود الشحن</div>
-      <div class="card-s">دخل الكود اللي استلمته وارصيدك هيزيد فورًا.</div>
-      <div class="code-row">
-        <input id="codeInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="JOKER-XXXX">
-        <button id="btnRedeem" class="mid red" type="button">تفعيل</button>
-      </div>
-      <div id="redeemMsg" class="msg"></div>
-    </div>
-    <div class="card">
-      <div class="card-t">الشحن عن طريق فودافون كاش</div>
-      <div class="card-s">ابعت المبلغ على رقم فودافون كاش، وبعدها هتستلم كود الشحن وتدخله هنا.</div>
-      <div class="vcash">
-        <div class="vcash-num" id="vcashNum">01113600048</div>
-        <div class="vcash-sub">فودافون كاش</div>
-      </div>
-      <ul class="pack">
-        <li><b>50 JC</b><span>25 ج.م</span></li>
-        <li><b>120 JC</b><span>50 ج.م</span></li>
-        <li><b>300 JC</b><span>100 ج.م</span></li>
-        <li><b>700 JC</b><span>200 ج.م</span></li>
-      </ul>
-      <div class="note">مفيش دفع أونلاين في النسخة دي. الكود بيتفعل مرة واحدة على الجهاز.</div>
-    </div>
-  </div>
-
-  <div id="result" class="screen hide">
-    <div id="resTitle" class="res-title">انتهت المباراة</div>
-    <div id="resPlace" class="res-place">#1</div>
-    <div class="res-sub">من <span id="resOf">19</span> لاعب</div>
-    <div class="res-cards">
-      <div class="rc"><span>قتلات</span><b id="resKills">0</b></div>
-      <div class="rc"><span>مكسب JC</span><b id="resCoins">0</b></div>
-    </div>
-    <div id="resBreak" class="res-break"></div>
-    <button id="btnAgain" class="big red" type="button">العب تاني</button>
-    <div class="row">
-      <button id="btnResStore" class="mid blue" type="button">المتجر</button>
-      <button id="btnResHome" class="mid dark" type="button">الرئيسية</button>
-    </div>
-  </div>
-
-  <div id="pause" class="screen hide">
-    <div class="head">
-      <div class="head-w"></div>
-      <div class="head-t">وقفة</div>
-      <div class="head-w"></div>
-    </div>
-    <div class="card">
-      <div class="card-t">المباراة واقفة</div>
-      <div class="card-s">الوقت والمنطقة واقفين لحد ما تكمل.</div>
-    </div>
-    <button id="btnResume" class="big red" type="button">استكمال</button>
-    <button id="btnLeaveMatch" class="big dark" type="button">انسحاب للرئيسية</button>
-    <div class="note">لو انسحبت مش هتاخد كوينز المباراة دي.</div>
-  </div>
-
-  <div id="howto" class="screen hide">
-    <div class="head">
-      <button id="btnHowClose" class="back" type="button">رجوع</button>
-      <div class="head-t">إزاي تلعب</div>
-      <div class="head-w"></div>
-    </div>
-    <ul class="how">
-      <li><b>حركة</b> العصا اللي تحت شمال.</li>
-      <li><b>ضرب</b> الزرار الأحمر. الهدف بيتقفل عليه تلقائيًا لو قريب.</li>
-      <li><b>تلقيم</b> زرار التلقيم، وبيحصل تلقائي لو الخزنة فضيت.</li>
-      <li><b>الغنيمة</b> امشي على السلاح أو الدرع أو الذخيرة وهي تتاخد لوحدها.</li>
-      <li><b>المنطقة</b> الدايرة بتضيق كل شوية. برّاها بتخسر دم.</li>
-      <li><b>الفوز</b> تفضل آخر واحد حي.</li>
-    </ul>
-    <div class="note">اسحب من غير ما تسيب الزراير — التحكم بيشتغل باللمس المتعدد.</div>
+  <div id="ammo"><b>12</b> <span>/ 36</span></div>
+  <div class="crosshair"></div>
+  <div id="joy"><div id="knob"></div></div>
+  <button id="fire" type="button">ضرب</button>
+  <button id="reload" type="button">تلقيم</button>
+  <button id="enter" type="button">اركب</button>
+  <div id="kill">قتلت واحد · +35 JC</div>
+  <div id="menuBtns">
+    <button id="btnShop" class="mini" type="button">المتجر</button>
+    <button id="btnRech" class="mini" type="button">اشحن JC</button>
   </div>
 </div>
-<script src="config.js?v=7"></script>
-<script src="audio.js?v=7"></script>
-<script src="storage.js?v=7"></script>
-<script src="map.js?v=7"></script>
-<script src="art.js?v=7"></script>
-<script src="entities.js?v=7"></script>
-<script src="game.js?v=7"></script>
-<script src="input.js?v=7"></script>
-<script src="ui.js?v=7"></script>
-<script src="main.js?v=7"></script>
+
+<div id="shop" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-t">المتجر</div>
+    <div class="bal"><b id="shopCoins">0</b> JC</div>
+    <button id="shopClose" class="x" type="button">✕</button>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-tab="gun" type="button">سكن السلاح</button>
+    <button class="tab" data-tab="char" type="button">الشخصية</button>
+  </div>
+  <div id="shopGrid" class="grid"></div>
+  <div class="note">السكنات شكل بس — مش بتزود قوة السلاح.</div>
+</div>
+
+<div id="recharge" class="sheet">
+  <div class="sheet-head">
+    <div class="sheet-t">اشحن JC</div>
+    <div class="bal"><b id="rechCoins">0</b> JC</div>
+    <button id="rechClose" class="x" type="button">✕</button>
+  </div>
+  <div class="card">
+    <div class="nm">كود الشحن</div>
+    <div class="fld">
+      <input id="codeInput" type="text" autocomplete="off" autocapitalize="characters" placeholder="JOKER-XXXX">
+      <button id="btnRedeem" type="button">تفعيل</button>
+    </div>
+    <div id="redeemMsg" class="msg"></div>
+  </div>
+  <div class="card">
+    <div class="nm">الشحن عن طريق فودافون كاش</div>
+    <div class="note" style="margin:0">ابعت المبلغ على الرقم ده، وبعدها هتستلم كود الشحن وتدخله فوق.</div>
+    <div class="vnum">01113600048</div>
+    <div class="note" style="margin:0">فودافون كاش</div>
+    <div class="packs">
+      <div class="pack"><b>50 JC</b>25 ج.م</div>
+      <div class="pack"><b>120 JC</b>50 ج.م</div>
+      <div class="pack"><b>300 JC</b>100 ج.م</div>
+      <div class="pack"><b>700 JC</b>200 ج.م</div>
+    </div>
+  </div>
+</div>
+<div id="result">
+  <div id="resTitle">فزت بالمباراة</div>
+  <div id="resPlace">#1</div>
+  <div class="res-sub">من <span id="resOf">7</span> لاعب</div>
+  <div class="res-cards">
+    <div class="rc"><b id="resKills">0</b><span>قتلات</span></div>
+    <div class="rc"><b id="resCoins">+0</b><span>JC مكسب</span></div>
+  </div>
+  <button id="resAgain" type="button">العب تاني</button>
+</div>
+<div id="start">
+  <h1>JOKER <em>ROYALE</em></h1>
+  <p>نسخة 3D — منظور الشخص الثالث</p>
+  <p>عصا التحكم تمشي · اسحب على الشاشة تبص حوالين · اضرب تطلق</p>
+  <button id="go" type="button">ابدأ</button>
+  <div class="hint">جرب تمشي جوه المباني · فيه عربية في الميدان</div>
+</div>
+<script src="3d/three.min.js"></script>
+<script>
+  /* the library ships next to the page; if it is missing, fall back to a CDN */
+  if (!window.THREE) {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>');
+  }
+</script>
+<script>
+  document.getElementById('resAgain').addEventListener('click', function(){ location.reload(); });
+</script>
+<script src="3d/game3d.js"></script>
 </body>
 </html>
